@@ -1,0 +1,33 @@
+name: CHRONA Network Test
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  network-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Test network
+        run: |
+          check() {
+            echo "=== $1 ==="
+            curl -L -sS -o /dev/null \
+              --connect-timeout 10 \
+              --max-time 25 \
+              -w "HTTP: %{http_code}\nTime: %{time_total}s\n" \
+              "$2" || true
+          }
+
+          check "BBC" "https://feeds.bbci.co.uk/news/rss.xml"
+          check "Google News" "https://news.google.com/rss"
+          check "GDELT" "https://api.gdeltproject.org/api/v2/doc/doc?query=domainis%3Abbc.com&mode=artlist&format=json&maxrecords=10&timespan=7d"
+          check "Reuters" "https://www.reuters.com"
+          check "DW" "https://rss.dw.com/rdf/rss-en-all"
+          check "CHRONA" "https://appchrona.site/health"
+          check "ATLAS" "https://intel.appchrona.site"
+
+          echo "=== TEST COMPLETE ==="
