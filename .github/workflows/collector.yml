@@ -1,0 +1,102 @@
+name: CHRONA News Collector
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Collect news
+        run: |
+          python3 - <<'PY'
+          import datetime as dt
+          import email.utils
+          import html
+          import json
+          import urllib.parse as u
+          import urllib.request as req
+          import xml.etree.ElementTree as ET
+
+          feeds = [
+              ('BBC', 'https://feeds.bbci.co.uk/news/rss.xml', ('bbc.com', 'bbc.co.uk'), False),
+              ('DW', 'https://rss.dw.com/rdf/rss-en-all', ('dw.com',), False),
+              ('Reuters', 'https://news.google.com/rss/search?' + u.urlencode({'q':'site:reuters.com when:2d','hl':'en-US','gl':'US','ceid':'US:en'}), ('reuters.com',), True),
+          ]
+          now = dt.datetime.now(dt.timezone.utc)
+          def allowed(url, domains):
+              try:
+                  p = u.urlsplit(url)
+                  host = (p.hostname or '').lower()
+                  return p.scheme == 'https' and not p.username and not p.password and any(host == d or host.endswith('.'+d) for d in domains)
+              except ValueError:
+                  return False
+          def text(item, name):
+              el = next((e for e in item if e.tag.rsplit('}',1)[-1] == name), None)
+              return ''.join(el.itertext()).strip() if el is not None else ''
+          def published(item):
+              raw = text(item,'pubDate') or text(item,'date')
+              try:
+                  d = email.utils.parsedate_to_datetime(raw)
+              except (ValueError, TypeError, OverflowError):
+                  try: d = dt.datetime.fromisoformat(raw.replace('Z','+00:00'))
+                  except ValueError: return None
+              if d is None or d.tzinfo is None: return None
+              return d.astimezone(dt.timezone.utc).isoformat()
+          def parse(raw, name, domains, google):
+              if b'<!DOCTYPE' in raw.upper() or b'<!ENTITY' in raw.upper():
+                  raise ValueError('DTD rejected')
+              root = ET.fromstring(raw)
+              if root.tag.rsplit('}',1)[-1].lower() not in ('rss','rdf'):
+                  raise ValueError('Not an RSS feed')
+              rows = []
+              for item in root.iter():
+                  if item.tag.rsplit('}',1)[-1] != 'item': continue
+                  title = ' '.join(html.unescape(text(item,'title')).split())[:500]
+                  link = text(item,'link')
+                  if google:
+                      source = next((e for e in item if e.tag.rsplit('}',1)[-1] == 'source'), None)
+                      if source is None or not allowed(source.get('url',''),domains): continue
+                      if not allowed(link, ('news.google.com',)): continue
+                  elif not allowed(link,domains): continue
+                  if not title or len(link)>4096: continue
+                  rows.append({'source':name,'title':title,'url':link,'published_at':published(item),'via':'google_news' if google else 'rss'})
+                  if len(rows)>=60: break
+              return rows
+          all_rows, statuses, seen = [], {}, set()
+          for name, url, domains, google in feeds:
+              try:
+                  request = req.Request(url, headers={'User-Agent':'ChronaNewsCollector/1.0','Accept':'application/rss+xml, application/xml, text/xml'})
+                  with req.urlopen(request, timeout=20) as response:
+                      raw = response.read(2_000_001)
+                  if len(raw)>2_000_000: raise ValueError('Feed too large')
+                  rows = parse(raw,name,domains,google)
+                  count = 0
+                  for row in rows:
+                      key = (name,row['title'].casefold())
+                      if key in seen: continue
+                      seen.add(key)
+                      all_rows.append(row)
+                      count += 1
+                  statuses[name] = {'count':count,'status':'ok' if count else 'empty'}
+                  print(f'{name}: {count} articles')
+              except Exception as exc:
+                  statuses[name] = {'count':0,'status':'error','error':type(exc).__name__}
+                  print(f'{name}: {type(exc).__name__}: {exc}')
+          all_rows.sort(key=lambda r:r['published_at'] or '',reverse=True)
+          with open('news.json','w',encoding='utf-8') as f:
+              json.dump({'schema':1,'collected_at':now.isoformat(),'sources':statuses,'items':all_rows},f,ensure_ascii=False,indent=2)
+          print(f'TOTAL_ARTICLES={len(all_rows)}')
+          if not all_rows: raise SystemExit('No usable articles collected')
+          PY
+      - name: Save news snapshot
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: chrona-news-snapshot
+          path: news.json
+          if-no-files-found: warn
+          retention-days: 1
