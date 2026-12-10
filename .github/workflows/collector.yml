@@ -15,7 +15,7 @@ concurrency:
 jobs:
   collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - name: Collect news
         env:
@@ -198,6 +198,515 @@ jobs:
               except Exception: pass
               raise SystemExit('Snapshot rejected')
           PY
+      - name: Prepare catalog 1/4
+        run: |
+          cat > chrona_catalog.jsonl <<'JSONL'
+          {"id":"ru-rbc.ru-ru","country":"RU","language":"ru","name":"РБК","homepage":"https://rbc.ru/","url":"https://rssexport.rbc.ru/rbcnews/news/30/full.rss","kind":"rss-candidate"}
+          {"id":"ru-kommersant.ru-ru","country":"RU","language":"ru","name":"Коммерсантъ","homepage":"https://kommersant.ru/","url":"https://www.kommersant.ru/RSS/news.xml","kind":"rss-candidate"}
+          {"id":"ru-tass.ru-ru","country":"RU","language":"ru","name":"ТАСС","homepage":"https://tass.ru/","url":"https://tass.ru/rss/v2.xml","kind":"rss-candidate"}
+          {"id":"ru-interfax.ru-ru","country":"RU","language":"ru","name":"Интерфакс","homepage":"https://interfax.ru/","url":"https://www.interfax.ru/rss.asp","kind":"rss-candidate"}
+          {"id":"ru-vedomosti.ru-ru","country":"RU","language":"ru","name":"Ведомости","homepage":"https://vedomosti.ru/","url":"https://www.vedomosti.ru/rss/news","kind":"rss-candidate"}
+          {"id":"us-npr.org-en","country":"US","language":"en","name":"NPR","homepage":"https://npr.org/","url":"https://feeds.npr.org/1001/rss.xml","kind":"rss-candidate"}
+          {"id":"us-nytimes.com-en","country":"US","language":"en","name":"The New York Times","homepage":"https://nytimes.com/","url":"https://rss.nytimes.com/services/xml/rss/nyt/HomePage.xml","kind":"rss-candidate"}
+          {"id":"us-cnn.com-en","country":"US","language":"en","name":"CNN","homepage":"https://cnn.com/","url":"https://rss.cnn.com/rss/edition.rss","kind":"rss-candidate"}
+          {"id":"us-apnews.com-en","country":"US","language":"en","name":"Associated Press","homepage":"https://apnews.com/","url":"https://apnews.com/","kind":"discovery-candidate"}
+          {"id":"us-pbs.org-en","country":"US","language":"en","name":"PBS NewsHour","homepage":"https://pbs.org/","url":"https://www.pbs.org/newshour/feeds/rss/headlines","kind":"rss-candidate"}
+          {"id":"gb-reuters.com-en","country":"GB","language":"en","name":"Reuters","homepage":"https://reuters.com/","url":"https://reuters.com/","kind":"discovery-candidate"}
+          {"id":"gb-bbc.com-en","country":"GB","language":"en","name":"BBC News","homepage":"https://bbc.com/","url":"https://feeds.bbci.co.uk/news/rss.xml","kind":"rss-candidate"}
+          {"id":"gb-theguardian.com-en","country":"GB","language":"en","name":"The Guardian","homepage":"https://theguardian.com/","url":"https://www.theguardian.com/international/rss","kind":"rss-candidate"}
+          {"id":"gb-news.sky.com-en","country":"GB","language":"en","name":"Sky News","homepage":"https://news.sky.com/","url":"https://feeds.skynews.com/feeds/rss/home.xml","kind":"rss-candidate"}
+          {"id":"gb-independent.co.uk-en","country":"GB","language":"en","name":"The Independent","homepage":"https://independent.co.uk/","url":"https://www.independent.co.uk/rss","kind":"rss-candidate"}
+          {"id":"gb-ft.com-en","country":"GB","language":"en","name":"Financial Times","homepage":"https://ft.com/","url":"https://www.ft.com/?format=rss","kind":"rss-candidate"}
+          {"id":"de-tagesschau.de-de","country":"DE","language":"de","name":"Tagesschau","homepage":"https://tagesschau.de/","url":"https://www.tagesschau.de/index~rss2.xml","kind":"rss-candidate"}
+          {"id":"de-dw.com-de","country":"DE","language":"de","name":"Deutsche Welle","homepage":"https://dw.com/","url":"https://rss.dw.com/rdf/rss-de-top","kind":"rss-candidate"}
+          {"id":"de-dw.com-en","country":"DE","language":"en","name":"Deutsche Welle","homepage":"https://dw.com/","url":"https://rss.dw.com/rdf/rss-en-all","kind":"rss-candidate"}
+          {"id":"de-dw.com-ru","country":"DE","language":"ru","name":"Deutsche Welle","homepage":"https://dw.com/","url":"https://rss.dw.com/rdf/rss-ru-top","kind":"rss-candidate"}
+          {"id":"de-spiegel.de-de","country":"DE","language":"de","name":"Der Spiegel","homepage":"https://spiegel.de/","url":"https://www.spiegel.de/schlagzeilen/index.rss","kind":"rss-candidate"}
+          {"id":"de-zeit.de-de","country":"DE","language":"de","name":"Die Zeit","homepage":"https://zeit.de/","url":"https://www.zeit.de/index","kind":"rss-candidate"}
+          {"id":"de-faz.net-de","country":"DE","language":"de","name":"Frankfurter Allgemeine","homepage":"https://faz.net/","url":"https://www.faz.net/rss/aktuell/","kind":"rss-candidate"}
+          {"id":"fr-france24.com-fr","country":"FR","language":"fr","name":"France 24","homepage":"https://france24.com/","url":"https://www.france24.com/fr/rss","kind":"rss-candidate"}
+          {"id":"fr-france24.com-en","country":"FR","language":"en","name":"France 24","homepage":"https://france24.com/","url":"https://www.france24.com/en/rss","kind":"rss-candidate"}
+          {"id":"fr-france24.com-es","country":"FR","language":"es","name":"France 24","homepage":"https://france24.com/","url":"https://www.france24.com/es/rss","kind":"rss-candidate"}
+          {"id":"fr-lemonde.fr-fr","country":"FR","language":"fr","name":"Le Monde","homepage":"https://lemonde.fr/","url":"https://www.lemonde.fr/rss/une.xml","kind":"rss-candidate"}
+          {"id":"fr-rfi.fr-fr","country":"FR","language":"fr","name":"RFI","homepage":"https://rfi.fr/","url":"https://www.rfi.fr/fr/rss","kind":"rss-candidate"}
+          {"id":"fr-rfi.fr-ru","country":"FR","language":"ru","name":"RFI","homepage":"https://rfi.fr/","url":"https://www.rfi.fr/ru/rss","kind":"rss-candidate"}
+          {"id":"fr-rfi.fr-en","country":"FR","language":"en","name":"RFI","homepage":"https://rfi.fr/","url":"https://www.rfi.fr/en/rss","kind":"rss-candidate"}
+          {"id":"fr-lefigaro.fr-fr","country":"FR","language":"fr","name":"Le Figaro","homepage":"https://lefigaro.fr/","url":"https://lefigaro.fr/","kind":"discovery-candidate"}
+          {"id":"fr-liberation.fr-fr","country":"FR","language":"fr","name":"Libération","homepage":"https://liberation.fr/","url":"https://liberation.fr/","kind":"discovery-candidate"}
+          {"id":"nl-nos.nl-nl","country":"NL","language":"nl","name":"NOS","homepage":"https://nos.nl/","url":"https://feeds.nos.nl/nosnieuwsalgemeen","kind":"rss-candidate"}
+          {"id":"nl-nu.nl-nl","country":"NL","language":"nl","name":"NU.nl","homepage":"https://nu.nl/","url":"https://www.nu.nl/rss/Algemeen","kind":"rss-candidate"}
+          {"id":"nl-nrc.nl-nl","country":"NL","language":"nl","name":"NRC","homepage":"https://nrc.nl/","url":"https://www.nrc.nl/rss/","kind":"rss-candidate"}
+          {"id":"nl-volkskrant.nl-nl","country":"NL","language":"nl","name":"de Volkskrant","homepage":"https://volkskrant.nl/","url":"https://volkskrant.nl/","kind":"discovery-candidate"}
+          {"id":"nl-dutchnews.nl-en","country":"NL","language":"en","name":"DutchNews","homepage":"https://dutchnews.nl/","url":"https://www.dutchnews.nl/feed/","kind":"rss-candidate"}
+          {"id":"be-vrt.be-nl","country":"BE","language":"nl","name":"VRT NWS","homepage":"https://vrt.be/","url":"https://vrt.be/","kind":"discovery-candidate"}
+          {"id":"be-standaard.be-nl","country":"BE","language":"nl","name":"De Standaard","homepage":"https://standaard.be/","url":"https://standaard.be/","kind":"discovery-candidate"}
+          {"id":"be-rtbf.be-fr","country":"BE","language":"fr","name":"RTBF","homepage":"https://rtbf.be/","url":"https://rtbf.be/","kind":"discovery-candidate"}
+          {"id":"be-lesoir.be-fr","country":"BE","language":"fr","name":"Le Soir","homepage":"https://lesoir.be/","url":"https://lesoir.be/","kind":"discovery-candidate"}
+          {"id":"be-lalibre.be-fr","country":"BE","language":"fr","name":"La Libre Belgique","homepage":"https://lalibre.be/","url":"https://lalibre.be/","kind":"discovery-candidate"}
+          {"id":"es-elpais.com-es","country":"ES","language":"es","name":"El País","homepage":"https://elpais.com/","url":"https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/portada","kind":"rss-candidate"}
+          {"id":"es-elmundo.es-es","country":"ES","language":"es","name":"El Mundo","homepage":"https://elmundo.es/","url":"https://e00-elmundo.uecdn.es/elmundo/rss/portada.xml","kind":"rss-candidate"}
+          {"id":"es-rtve.es-es","country":"ES","language":"es","name":"RTVE","homepage":"https://rtve.es/","url":"https://rtve.es/","kind":"discovery-candidate"}
+          {"id":"es-abc.es-es","country":"ES","language":"es","name":"ABC","homepage":"https://abc.es/","url":"https://abc.es/","kind":"discovery-candidate"}
+          {"id":"es-lavanguardia.com-es","country":"ES","language":"es","name":"La Vanguardia","homepage":"https://lavanguardia.com/","url":"https://lavanguardia.com/","kind":"discovery-candidate"}
+          {"id":"it-ansa.it-it","country":"IT","language":"it","name":"ANSA","homepage":"https://ansa.it/","url":"https://www.ansa.it/sito/ansait_rss.xml","kind":"rss-candidate"}
+          {"id":"it-rainews.it-it","country":"IT","language":"it","name":"Rai News","homepage":"https://rainews.it/","url":"https://www.rainews.it/rss/tutti","kind":"rss-candidate"}
+          {"id":"it-corriere.it-it","country":"IT","language":"it","name":"Corriere della Sera","homepage":"https://corriere.it/","url":"https://corriere.it/","kind":"discovery-candidate"}
+          {"id":"it-repubblica.it-it","country":"IT","language":"it","name":"la Repubblica","homepage":"https://repubblica.it/","url":"https://repubblica.it/","kind":"discovery-candidate"}
+          {"id":"it-ilsole24ore.com-it","country":"IT","language":"it","name":"Il Sole 24 Ore","homepage":"https://ilsole24ore.com/","url":"https://ilsole24ore.com/","kind":"discovery-candidate"}
+          JSONL
+      - name: Prepare catalog 2/4
+        run: |
+          cat >> chrona_catalog.jsonl <<'JSONL'
+          {"id":"se-svt.se-sv","country":"SE","language":"sv","name":"SVT Nyheter","homepage":"https://svt.se/","url":"https://www.svt.se/nyheter/rss.xml","kind":"rss-candidate"}
+          {"id":"se-sverigesradio.se-sv","country":"SE","language":"sv","name":"Sveriges Radio","homepage":"https://sverigesradio.se/","url":"https://sverigesradio.se/","kind":"discovery-candidate"}
+          {"id":"se-dn.se-sv","country":"SE","language":"sv","name":"Dagens Nyheter","homepage":"https://dn.se/","url":"https://dn.se/","kind":"discovery-candidate"}
+          {"id":"se-svd.se-sv","country":"SE","language":"sv","name":"Svenska Dagbladet","homepage":"https://svd.se/","url":"https://svd.se/","kind":"discovery-candidate"}
+          {"id":"se-aftonbladet.se-sv","country":"SE","language":"sv","name":"Aftonbladet","homepage":"https://aftonbladet.se/","url":"https://aftonbladet.se/","kind":"discovery-candidate"}
+          {"id":"fi-yle.fi-fi","country":"FI","language":"fi","name":"Yle","homepage":"https://yle.fi/","url":"https://yle.fi/","kind":"discovery-candidate"}
+          {"id":"fi-hs.fi-fi","country":"FI","language":"fi","name":"Helsingin Sanomat","homepage":"https://hs.fi/","url":"https://hs.fi/","kind":"discovery-candidate"}
+          {"id":"fi-is.fi-fi","country":"FI","language":"fi","name":"Ilta-Sanomat","homepage":"https://is.fi/","url":"https://is.fi/","kind":"discovery-candidate"}
+          {"id":"fi-iltalehti.fi-fi","country":"FI","language":"fi","name":"Iltalehti","homepage":"https://iltalehti.fi/","url":"https://iltalehti.fi/","kind":"discovery-candidate"}
+          {"id":"fi-mtvuutiset.fi-fi","country":"FI","language":"fi","name":"MTV Uutiset","homepage":"https://mtvuutiset.fi/","url":"https://mtvuutiset.fi/","kind":"discovery-candidate"}
+          {"id":"pl-tvn24.pl-pl","country":"PL","language":"pl","name":"TVN24","homepage":"https://tvn24.pl/","url":"https://tvn24.pl/najnowsze.xml","kind":"rss-candidate"}
+          {"id":"pl-gazeta.pl-pl","country":"PL","language":"pl","name":"Gazeta.pl","homepage":"https://gazeta.pl/","url":"https://wiadomosci.gazeta.pl/pub/rss/wiadomosci.xml","kind":"rss-candidate"}
+          {"id":"pl-rp.pl-pl","country":"PL","language":"pl","name":"Rzeczpospolita","homepage":"https://rp.pl/","url":"https://rp.pl/","kind":"discovery-candidate"}
+          {"id":"pl-onet.pl-pl","country":"PL","language":"pl","name":"Onet","homepage":"https://onet.pl/","url":"https://onet.pl/","kind":"discovery-candidate"}
+          {"id":"pl-pap.pl-pl","country":"PL","language":"pl","name":"PAP","homepage":"https://pap.pl/","url":"https://pap.pl/","kind":"discovery-candidate"}
+          {"id":"ua-pravda.com.ua-uk","country":"UA","language":"uk","name":"Українська правда","homepage":"https://pravda.com.ua/","url":"https://www.pravda.com.ua/rss/","kind":"rss-candidate"}
+          {"id":"ua-suspilne.media-uk","country":"UA","language":"uk","name":"Суспільне","homepage":"https://suspilne.media/","url":"https://suspilne.media/","kind":"discovery-candidate"}
+          {"id":"ua-ukrinform.ua-uk","country":"UA","language":"uk","name":"Укрінформ","homepage":"https://ukrinform.ua/","url":"https://ukrinform.ua/","kind":"discovery-candidate"}
+          {"id":"ua-rbc.ua-uk","country":"UA","language":"uk","name":"РБК-Україна","homepage":"https://rbc.ua/","url":"https://rbc.ua/","kind":"discovery-candidate"}
+          {"id":"ua-nv.ua-uk","country":"UA","language":"uk","name":"NV","homepage":"https://nv.ua/","url":"https://nv.ua/","kind":"discovery-candidate"}
+          {"id":"by-belta.by-ru","country":"BY","language":"ru","name":"БелТА","homepage":"https://belta.by/","url":"https://belta.by/","kind":"discovery-candidate"}
+          {"id":"by-zerkalo.io-ru","country":"BY","language":"ru","name":"Зеркало","homepage":"https://zerkalo.io/","url":"https://zerkalo.io/","kind":"discovery-candidate"}
+          {"id":"by-onliner.by-ru","country":"BY","language":"ru","name":"Onlíner","homepage":"https://onliner.by/","url":"https://onliner.by/","kind":"discovery-candidate"}
+          {"id":"by-nashaniva.com-be","country":"BY","language":"be","name":"Наша Ніва","homepage":"https://nashaniva.com/","url":"https://nashaniva.com/","kind":"discovery-candidate"}
+          {"id":"by-sputnik.by-ru","country":"BY","language":"ru","name":"Sputnik Беларусь","homepage":"https://sputnik.by/","url":"https://sputnik.by/","kind":"discovery-candidate"}
+          {"id":"kz-tengrinews.kz-ru","country":"KZ","language":"ru","name":"Tengrinews","homepage":"https://tengrinews.kz/","url":"https://tengrinews.kz/","kind":"discovery-candidate"}
+          {"id":"kz-informburo.kz-ru","country":"KZ","language":"ru","name":"Informburo","homepage":"https://informburo.kz/","url":"https://informburo.kz/","kind":"discovery-candidate"}
+          {"id":"kz-inform.kz-ru","country":"KZ","language":"ru","name":"Казинформ","homepage":"https://inform.kz/","url":"https://inform.kz/","kind":"discovery-candidate"}
+          {"id":"kz-zakon.kz-ru","country":"KZ","language":"ru","name":"Zakon.kz","homepage":"https://zakon.kz/","url":"https://zakon.kz/","kind":"discovery-candidate"}
+          {"id":"kz-azattyq.org-kk","country":"KZ","language":"kk","name":"Азаттық","homepage":"https://azattyq.org/","url":"https://azattyq.org/","kind":"discovery-candidate"}
+          {"id":"am-armenpress.am-hy","country":"AM","language":"hy","name":"Armenpress","homepage":"https://armenpress.am/","url":"https://armenpress.am/","kind":"discovery-candidate"}
+          {"id":"am-hetq.am-hy","country":"AM","language":"hy","name":"Hetq","homepage":"https://hetq.am/","url":"https://hetq.am/","kind":"discovery-candidate"}
+          {"id":"am-news.am-hy","country":"AM","language":"hy","name":"NEWS.am","homepage":"https://news.am/","url":"https://news.am/","kind":"discovery-candidate"}
+          {"id":"am-civilnet.am-hy","country":"AM","language":"hy","name":"CivilNet","homepage":"https://civilnet.am/","url":"https://civilnet.am/","kind":"discovery-candidate"}
+          {"id":"am-azatutyun.am-hy","country":"AM","language":"hy","name":"Azatutyun","homepage":"https://azatutyun.am/","url":"https://azatutyun.am/","kind":"discovery-candidate"}
+          {"id":"uz-kun.uz-uz","country":"UZ","language":"uz","name":"Kun.uz","homepage":"https://kun.uz/","url":"https://kun.uz/","kind":"discovery-candidate"}
+          {"id":"uz-daryo.uz-uz","country":"UZ","language":"uz","name":"Daryo","homepage":"https://daryo.uz/","url":"https://daryo.uz/","kind":"discovery-candidate"}
+          {"id":"uz-gazeta.uz-ru","country":"UZ","language":"ru","name":"Gazeta.uz","homepage":"https://gazeta.uz/","url":"https://gazeta.uz/","kind":"discovery-candidate"}
+          {"id":"uz-uza.uz-uz","country":"UZ","language":"uz","name":"UzA","homepage":"https://uza.uz/","url":"https://uza.uz/","kind":"discovery-candidate"}
+          {"id":"uz-qalampir.uz-uz","country":"UZ","language":"uz","name":"Qalampir","homepage":"https://qalampir.uz/","url":"https://qalampir.uz/","kind":"discovery-candidate"}
+          {"id":"kg-akipress.org-ru","country":"KG","language":"ru","name":"AKIpress","homepage":"https://akipress.org/","url":"https://akipress.org/","kind":"discovery-candidate"}
+          {"id":"kg-24.kg-ru","country":"KG","language":"ru","name":"24.kg","homepage":"https://24.kg/","url":"https://24.kg/","kind":"discovery-candidate"}
+          {"id":"kg-kaktus.media-ru","country":"KG","language":"ru","name":"Kaktus.media","homepage":"https://kaktus.media/","url":"https://kaktus.media/","kind":"discovery-candidate"}
+          {"id":"kg-kabar.kg-ky","country":"KG","language":"ky","name":"Kabar","homepage":"https://kabar.kg/","url":"https://kabar.kg/","kind":"discovery-candidate"}
+          {"id":"kg-azattyk.org-ky","country":"KG","language":"ky","name":"Азаттык","homepage":"https://azattyk.org/","url":"https://azattyk.org/","kind":"discovery-candidate"}
+          {"id":"tj-asiaplustj.info-tg","country":"TJ","language":"tg","name":"Asia-Plus","homepage":"https://asiaplustj.info/","url":"https://asiaplustj.info/","kind":"discovery-candidate"}
+          {"id":"tj-khovar.tj-tg","country":"TJ","language":"tg","name":"Ховар","homepage":"https://khovar.tj/","url":"https://khovar.tj/","kind":"discovery-candidate"}
+          {"id":"tj-ozodi.org-tg","country":"TJ","language":"tg","name":"Радиои Озодӣ","homepage":"https://ozodi.org/","url":"https://ozodi.org/","kind":"discovery-candidate"}
+          {"id":"tj-jumhuriyat.tj-tg","country":"TJ","language":"tg","name":"Ҷумҳурият","homepage":"https://jumhuriyat.tj/","url":"https://jumhuriyat.tj/","kind":"discovery-candidate"}
+          {"id":"tj-avesta.tj-tg","country":"TJ","language":"tg","name":"Авеста","homepage":"https://avesta.tj/","url":"https://avesta.tj/","kind":"discovery-candidate"}
+          {"id":"cn-news.cn-zh","country":"CN","language":"zh","name":"新华网","homepage":"https://news.cn/","url":"https://news.cn/","kind":"discovery-candidate"}
+          {"id":"cn-people.com.cn-zh","country":"CN","language":"zh","name":"人民网","homepage":"https://people.com.cn/","url":"https://people.com.cn/","kind":"discovery-candidate"}
+          JSONL
+      - name: Prepare catalog 3/4
+        run: |
+          cat >> chrona_catalog.jsonl <<'JSONL'
+          {"id":"cn-cctv.com-zh","country":"CN","language":"zh","name":"央视网","homepage":"https://cctv.com/","url":"https://cctv.com/","kind":"discovery-candidate"}
+          {"id":"cn-thepaper.cn-zh","country":"CN","language":"zh","name":"澎湃新闻","homepage":"https://thepaper.cn/","url":"https://thepaper.cn/","kind":"discovery-candidate"}
+          {"id":"cn-chinadaily.com.cn-en","country":"CN","language":"en","name":"China Daily","homepage":"https://chinadaily.com.cn/","url":"https://chinadaily.com.cn/","kind":"discovery-candidate"}
+          {"id":"jp-nhk.or.jp-ja","country":"JP","language":"ja","name":"NHK","homepage":"https://nhk.or.jp/","url":"https://www.nhk.or.jp/rss/news/cat0.xml","kind":"rss-candidate"}
+          {"id":"jp-asahi.com-ja","country":"JP","language":"ja","name":"朝日新聞","homepage":"https://asahi.com/","url":"https://www.asahi.com/rss/asahi/newsheadlines.rdf","kind":"rss-candidate"}
+          {"id":"jp-yomiuri.co.jp-ja","country":"JP","language":"ja","name":"読売新聞","homepage":"https://yomiuri.co.jp/","url":"https://yomiuri.co.jp/","kind":"discovery-candidate"}
+          {"id":"jp-mainichi.jp-ja","country":"JP","language":"ja","name":"毎日新聞","homepage":"https://mainichi.jp/","url":"https://mainichi.jp/","kind":"discovery-candidate"}
+          {"id":"jp-japantimes.co.jp-en","country":"JP","language":"en","name":"The Japan Times","homepage":"https://japantimes.co.jp/","url":"https://japantimes.co.jp/","kind":"discovery-candidate"}
+          {"id":"kr-yna.co.kr-ko","country":"KR","language":"ko","name":"연합뉴스","homepage":"https://yna.co.kr/","url":"https://www.yna.co.kr/rss/news.xml","kind":"rss-candidate"}
+          {"id":"kr-kbs.co.kr-ko","country":"KR","language":"ko","name":"KBS","homepage":"https://kbs.co.kr/","url":"https://kbs.co.kr/","kind":"discovery-candidate"}
+          {"id":"kr-hani.co.kr-ko","country":"KR","language":"ko","name":"한겨레","homepage":"https://hani.co.kr/","url":"https://hani.co.kr/","kind":"discovery-candidate"}
+          {"id":"kr-koreaherald.com-en","country":"KR","language":"en","name":"The Korea Herald","homepage":"https://koreaherald.com/","url":"https://koreaherald.com/","kind":"discovery-candidate"}
+          {"id":"kr-koreatimes.co.kr-en","country":"KR","language":"en","name":"The Korea Times","homepage":"https://koreatimes.co.kr/","url":"https://koreatimes.co.kr/","kind":"discovery-candidate"}
+          {"id":"th-bangkokpost.com-en","country":"TH","language":"en","name":"Bangkok Post","homepage":"https://bangkokpost.com/","url":"https://bangkokpost.com/","kind":"discovery-candidate"}
+          {"id":"th-nationthailand.com-en","country":"TH","language":"en","name":"The Nation","homepage":"https://nationthailand.com/","url":"https://nationthailand.com/","kind":"discovery-candidate"}
+          {"id":"th-thaipbs.or.th-th","country":"TH","language":"th","name":"Thai PBS","homepage":"https://thaipbs.or.th/","url":"https://thaipbs.or.th/","kind":"discovery-candidate"}
+          {"id":"th-matichon.co.th-th","country":"TH","language":"th","name":"Matichon","homepage":"https://matichon.co.th/","url":"https://matichon.co.th/","kind":"discovery-candidate"}
+          {"id":"th-khaosod.co.th-th","country":"TH","language":"th","name":"Khaosod","homepage":"https://khaosod.co.th/","url":"https://khaosod.co.th/","kind":"discovery-candidate"}
+          {"id":"in-thehindu.com-en","country":"IN","language":"en","name":"The Hindu","homepage":"https://thehindu.com/","url":"https://www.thehindu.com/news/national/feeder/default.rss","kind":"rss-candidate"}
+          {"id":"in-indianexpress.com-en","country":"IN","language":"en","name":"The Indian Express","homepage":"https://indianexpress.com/","url":"https://indianexpress.com/feed/","kind":"rss-candidate"}
+          {"id":"in-ndtv.com-en","country":"IN","language":"en","name":"NDTV","homepage":"https://ndtv.com/","url":"https://feeds.feedburner.com/ndtvnews-top-stories","kind":"rss-candidate"}
+          {"id":"in-amarujala.com-hi","country":"IN","language":"hi","name":"Amar Ujala","homepage":"https://amarujala.com/","url":"https://www.amarujala.com/rss/breaking-news.xml","kind":"rss-candidate"}
+          {"id":"in-timesofindia.indiatimes.com-en","country":"IN","language":"en","name":"Times of India","homepage":"https://timesofindia.indiatimes.com/","url":"https://timesofindia.indiatimes.com/rssfeedstopstories.cms","kind":"rss-candidate"}
+          {"id":"ar-clarin.com-es","country":"AR","language":"es","name":"Clarín","homepage":"https://clarin.com/","url":"https://clarin.com/","kind":"discovery-candidate"}
+          {"id":"ar-lanacion.com.ar-es","country":"AR","language":"es","name":"La Nación","homepage":"https://lanacion.com.ar/","url":"https://lanacion.com.ar/","kind":"discovery-candidate"}
+          {"id":"ar-infobae.com-es","country":"AR","language":"es","name":"Infobae","homepage":"https://infobae.com/","url":"https://infobae.com/","kind":"discovery-candidate"}
+          {"id":"ar-pagina12.com.ar-es","country":"AR","language":"es","name":"Página/12","homepage":"https://pagina12.com.ar/","url":"https://pagina12.com.ar/","kind":"discovery-candidate"}
+          {"id":"ar-ambito.com-es","country":"AR","language":"es","name":"Ámbito","homepage":"https://ambito.com/","url":"https://ambito.com/","kind":"discovery-candidate"}
+          {"id":"br-agenciabrasil.ebc.com.br-pt","country":"BR","language":"pt","name":"Agência Brasil","homepage":"https://agenciabrasil.ebc.com.br/","url":"https://agenciabrasil.ebc.com.br/","kind":"discovery-candidate"}
+          {"id":"br-g1.globo.com-pt","country":"BR","language":"pt","name":"G1","homepage":"https://g1.globo.com/","url":"https://g1.globo.com/","kind":"discovery-candidate"}
+          {"id":"br-folha.uol.com.br-pt","country":"BR","language":"pt","name":"Folha de S.Paulo","homepage":"https://folha.uol.com.br/","url":"https://folha.uol.com.br/","kind":"discovery-candidate"}
+          {"id":"br-estadao.com.br-pt","country":"BR","language":"pt","name":"Estadão","homepage":"https://estadao.com.br/","url":"https://estadao.com.br/","kind":"discovery-candidate"}
+          {"id":"br-uol.com.br-pt","country":"BR","language":"pt","name":"UOL","homepage":"https://uol.com.br/","url":"https://uol.com.br/","kind":"discovery-candidate"}
+          {"id":"ca-cbc.ca-en","country":"CA","language":"en","name":"CBC News","homepage":"https://cbc.ca/","url":"https://www.cbc.ca/cmlink/rss-topstories","kind":"rss-candidate"}
+          {"id":"ca-ctvnews.ca-en","country":"CA","language":"en","name":"CTV News","homepage":"https://ctvnews.ca/","url":"https://ctvnews.ca/","kind":"discovery-candidate"}
+          {"id":"ca-globalnews.ca-en","country":"CA","language":"en","name":"Global News","homepage":"https://globalnews.ca/","url":"https://globalnews.ca/feed/","kind":"rss-candidate"}
+          {"id":"ca-radio-canada.ca-fr","country":"CA","language":"fr","name":"Radio-Canada","homepage":"https://radio-canada.ca/","url":"https://radio-canada.ca/","kind":"discovery-candidate"}
+          {"id":"ca-theglobeandmail.com-en","country":"CA","language":"en","name":"The Globe and Mail","homepage":"https://theglobeandmail.com/","url":"https://theglobeandmail.com/","kind":"discovery-candidate"}
+          {"id":"au-abc.net.au-en","country":"AU","language":"en","name":"ABC News","homepage":"https://abc.net.au/","url":"https://www.abc.net.au/news/feed/51120/rss.xml","kind":"rss-candidate"}
+          {"id":"au-sbs.com.au-en","country":"AU","language":"en","name":"SBS News","homepage":"https://sbs.com.au/","url":"https://sbs.com.au/","kind":"discovery-candidate"}
+          {"id":"au-smh.com.au-en","country":"AU","language":"en","name":"The Sydney Morning Herald","homepage":"https://smh.com.au/","url":"https://smh.com.au/","kind":"discovery-candidate"}
+          {"id":"au-theage.com.au-en","country":"AU","language":"en","name":"The Age","homepage":"https://theage.com.au/","url":"https://theage.com.au/","kind":"discovery-candidate"}
+          {"id":"au-theaustralian.com.au-en","country":"AU","language":"en","name":"The Australian","homepage":"https://theaustralian.com.au/","url":"https://theaustralian.com.au/","kind":"discovery-candidate"}
+          {"id":"tr-aa.com.tr-tr","country":"TR","language":"tr","name":"Anadolu Ajansı","homepage":"https://aa.com.tr/","url":"https://aa.com.tr/","kind":"discovery-candidate"}
+          {"id":"tr-trthaber.com-tr","country":"TR","language":"tr","name":"TRT Haber","homepage":"https://trthaber.com/","url":"https://trthaber.com/","kind":"discovery-candidate"}
+          {"id":"tr-hurriyet.com.tr-tr","country":"TR","language":"tr","name":"Hürriyet","homepage":"https://hurriyet.com.tr/","url":"https://hurriyet.com.tr/","kind":"discovery-candidate"}
+          {"id":"tr-cumhuriyet.com.tr-tr","country":"TR","language":"tr","name":"Cumhuriyet","homepage":"https://cumhuriyet.com.tr/","url":"https://cumhuriyet.com.tr/","kind":"discovery-candidate"}
+          {"id":"tr-t24.com.tr-tr","country":"TR","language":"tr","name":"T24","homepage":"https://t24.com.tr/","url":"https://t24.com.tr/","kind":"discovery-candidate"}
+          {"id":"mx-eluniversal.com.mx-es","country":"MX","language":"es","name":"El Universal","homepage":"https://eluniversal.com.mx/","url":"https://eluniversal.com.mx/","kind":"discovery-candidate"}
+          {"id":"mx-milenio.com-es","country":"MX","language":"es","name":"Milenio","homepage":"https://milenio.com/","url":"https://milenio.com/","kind":"discovery-candidate"}
+          {"id":"mx-jornada.com.mx-es","country":"MX","language":"es","name":"La Jornada","homepage":"https://jornada.com.mx/","url":"https://jornada.com.mx/","kind":"discovery-candidate"}
+          {"id":"mx-excelsior.com.mx-es","country":"MX","language":"es","name":"Excélsior","homepage":"https://excelsior.com.mx/","url":"https://excelsior.com.mx/","kind":"discovery-candidate"}
+          JSONL
+      - name: Prepare catalog 4/4
+        run: |
+          cat >> chrona_catalog.jsonl <<'JSONL'
+          {"id":"mx-animalpolitico.com-es","country":"MX","language":"es","name":"Animal Político","homepage":"https://animalpolitico.com/","url":"https://animalpolitico.com/","kind":"discovery-candidate"}
+          {"id":"pt-publico.pt-pt","country":"PT","language":"pt","name":"Público","homepage":"https://publico.pt/","url":"https://publico.pt/","kind":"discovery-candidate"}
+          {"id":"pt-rtp.pt-pt","country":"PT","language":"pt","name":"RTP Notícias","homepage":"https://rtp.pt/","url":"https://rtp.pt/","kind":"discovery-candidate"}
+          {"id":"pt-observador.pt-pt","country":"PT","language":"pt","name":"Observador","homepage":"https://observador.pt/","url":"https://observador.pt/feed/","kind":"rss-candidate"}
+          {"id":"pt-expresso.pt-pt","country":"PT","language":"pt","name":"Expresso","homepage":"https://expresso.pt/","url":"https://expresso.pt/","kind":"discovery-candidate"}
+          {"id":"pt-dn.pt-pt","country":"PT","language":"pt","name":"Diário de Notícias","homepage":"https://dn.pt/","url":"https://dn.pt/","kind":"discovery-candidate"}
+          {"id":"il-haaretz.co.il-he","country":"IL","language":"he","name":"Haaretz","homepage":"https://haaretz.co.il/","url":"https://haaretz.co.il/","kind":"discovery-candidate"}
+          {"id":"il-ynet.co.il-he","country":"IL","language":"he","name":"Ynet","homepage":"https://ynet.co.il/","url":"https://ynet.co.il/","kind":"discovery-candidate"}
+          {"id":"il-kan.org.il-he","country":"IL","language":"he","name":"Kan","homepage":"https://kan.org.il/","url":"https://kan.org.il/","kind":"discovery-candidate"}
+          {"id":"il-timesofisrael.com-en","country":"IL","language":"en","name":"The Times of Israel","homepage":"https://timesofisrael.com/","url":"https://www.timesofisrael.com/feed/","kind":"rss-candidate"}
+          {"id":"il-jpost.com-en","country":"IL","language":"en","name":"The Jerusalem Post","homepage":"https://jpost.com/","url":"https://jpost.com/","kind":"discovery-candidate"}
+          {"id":"ae-thenationalnews.com-en","country":"AE","language":"en","name":"The National","homepage":"https://thenationalnews.com/","url":"https://thenationalnews.com/","kind":"discovery-candidate"}
+          {"id":"ae-gulfnews.com-en","country":"AE","language":"en","name":"Gulf News","homepage":"https://gulfnews.com/","url":"https://gulfnews.com/","kind":"discovery-candidate"}
+          {"id":"ae-khaleejtimes.com-en","country":"AE","language":"en","name":"Khaleej Times","homepage":"https://khaleejtimes.com/","url":"https://khaleejtimes.com/","kind":"discovery-candidate"}
+          {"id":"ae-albayan.ae-ar","country":"AE","language":"ar","name":"Al Bayan","homepage":"https://albayan.ae/","url":"https://albayan.ae/","kind":"discovery-candidate"}
+          {"id":"ae-emaratalyoum.com-ar","country":"AE","language":"ar","name":"Emarat Al Youm","homepage":"https://emaratalyoum.com/","url":"https://emaratalyoum.com/","kind":"discovery-candidate"}
+          {"id":"no-nrk.no-no","country":"NO","language":"no","name":"NRK","homepage":"https://nrk.no/","url":"https://www.nrk.no/toppsaker.rss","kind":"rss-candidate"}
+          {"id":"no-aftenposten.no-no","country":"NO","language":"no","name":"Aftenposten","homepage":"https://aftenposten.no/","url":"https://aftenposten.no/","kind":"discovery-candidate"}
+          {"id":"no-vg.no-no","country":"NO","language":"no","name":"VG","homepage":"https://vg.no/","url":"https://vg.no/","kind":"discovery-candidate"}
+          {"id":"no-dagbladet.no-no","country":"NO","language":"no","name":"Dagbladet","homepage":"https://dagbladet.no/","url":"https://dagbladet.no/","kind":"discovery-candidate"}
+          {"id":"no-tv2.no-no","country":"NO","language":"no","name":"TV 2","homepage":"https://tv2.no/","url":"https://tv2.no/","kind":"discovery-candidate"}
+          {"id":"ch-srf.ch-de","country":"CH","language":"de","name":"SRF","homepage":"https://srf.ch/","url":"https://srf.ch/","kind":"discovery-candidate"}
+          {"id":"ch-nzz.ch-de","country":"CH","language":"de","name":"Neue Zürcher Zeitung","homepage":"https://nzz.ch/","url":"https://nzz.ch/","kind":"discovery-candidate"}
+          {"id":"ch-rts.ch-fr","country":"CH","language":"fr","name":"RTS","homepage":"https://rts.ch/","url":"https://rts.ch/","kind":"discovery-candidate"}
+          {"id":"ch-letemps.ch-fr","country":"CH","language":"fr","name":"Le Temps","homepage":"https://letemps.ch/","url":"https://letemps.ch/","kind":"discovery-candidate"}
+          {"id":"ch-swissinfo.ch-en","country":"CH","language":"en","name":"SWI swissinfo.ch","homepage":"https://swissinfo.ch/","url":"https://swissinfo.ch/","kind":"discovery-candidate"}
+          {"id":"nz-rnz.co.nz-en","country":"NZ","language":"en","name":"RNZ","homepage":"https://rnz.co.nz/","url":"https://www.rnz.co.nz/rss/news.xml","kind":"rss-candidate"}
+          {"id":"nz-stuff.co.nz-en","country":"NZ","language":"en","name":"Stuff","homepage":"https://stuff.co.nz/","url":"https://stuff.co.nz/","kind":"discovery-candidate"}
+          {"id":"nz-nzherald.co.nz-en","country":"NZ","language":"en","name":"The New Zealand Herald","homepage":"https://nzherald.co.nz/","url":"https://nzherald.co.nz/","kind":"discovery-candidate"}
+          {"id":"nz-1news.co.nz-en","country":"NZ","language":"en","name":"1News","homepage":"https://1news.co.nz/","url":"https://1news.co.nz/","kind":"discovery-candidate"}
+          {"id":"nz-newsroom.co.nz-en","country":"NZ","language":"en","name":"Newsroom","homepage":"https://newsroom.co.nz/","url":"https://newsroom.co.nz/","kind":"discovery-candidate"}
+          {"id":"za-news24.com-en","country":"ZA","language":"en","name":"News24","homepage":"https://news24.com/","url":"https://news24.com/","kind":"discovery-candidate"}
+          {"id":"za-dailymaverick.co.za-en","country":"ZA","language":"en","name":"Daily Maverick","homepage":"https://dailymaverick.co.za/","url":"https://dailymaverick.co.za/","kind":"discovery-candidate"}
+          {"id":"za-mg.co.za-en","country":"ZA","language":"en","name":"Mail & Guardian","homepage":"https://mg.co.za/","url":"https://mg.co.za/","kind":"discovery-candidate"}
+          {"id":"za-sabcnews.com-en","country":"ZA","language":"en","name":"SABC News","homepage":"https://sabcnews.com/","url":"https://sabcnews.com/","kind":"discovery-candidate"}
+          {"id":"za-iol.co.za-en","country":"ZA","language":"en","name":"IOL","homepage":"https://iol.co.za/","url":"https://iol.co.za/","kind":"discovery-candidate"}
+          {"id":"vn-vnexpress.net-vi","country":"VN","language":"vi","name":"VnExpress","homepage":"https://vnexpress.net/","url":"https://vnexpress.net/rss/tin-moi-nhat.rss","kind":"rss-candidate"}
+          {"id":"vn-tuoitre.vn-vi","country":"VN","language":"vi","name":"Tuổi Trẻ","homepage":"https://tuoitre.vn/","url":"https://tuoitre.vn/","kind":"discovery-candidate"}
+          {"id":"vn-thanhnien.vn-vi","country":"VN","language":"vi","name":"Thanh Niên","homepage":"https://thanhnien.vn/","url":"https://thanhnien.vn/","kind":"discovery-candidate"}
+          {"id":"vn-vietnamnet.vn-vi","country":"VN","language":"vi","name":"Vietnamnet","homepage":"https://vietnamnet.vn/","url":"https://vietnamnet.vn/","kind":"discovery-candidate"}
+          {"id":"vn-nhandan.vn-vi","country":"VN","language":"vi","name":"Nhân Dân","homepage":"https://nhandan.vn/","url":"https://nhandan.vn/","kind":"discovery-candidate"}
+          {"id":"id-kompas.com-id","country":"ID","language":"id","name":"Kompas","homepage":"https://kompas.com/","url":"https://kompas.com/","kind":"discovery-candidate"}
+          {"id":"id-tempo.co-id","country":"ID","language":"id","name":"Tempo","homepage":"https://tempo.co/","url":"https://tempo.co/","kind":"discovery-candidate"}
+          {"id":"id-antaranews.com-id","country":"ID","language":"id","name":"ANTARA","homepage":"https://antaranews.com/","url":"https://antaranews.com/","kind":"discovery-candidate"}
+          {"id":"id-detik.com-id","country":"ID","language":"id","name":"detikcom","homepage":"https://detik.com/","url":"https://detik.com/","kind":"discovery-candidate"}
+          {"id":"id-thejakartapost.com-en","country":"ID","language":"en","name":"The Jakarta Post","homepage":"https://thejakartapost.com/","url":"https://thejakartapost.com/","kind":"discovery-candidate"}
+          {"id":"qa-aljazeera.net-ar","country":"QA","language":"ar","name":"Al Jazeera","homepage":"https://aljazeera.net/","url":"https://aljazeera.net/","kind":"discovery-candidate"}
+          {"id":"qa-aljazeera.net-en","country":"QA","language":"en","name":"Al Jazeera","homepage":"https://aljazeera.net/","url":"https://www.aljazeera.com/xml/rss/all.xml","kind":"rss-candidate"}
+          {"id":"qa-gulf-times.com-en","country":"QA","language":"en","name":"Gulf Times","homepage":"https://gulf-times.com/","url":"https://gulf-times.com/","kind":"discovery-candidate"}
+          {"id":"qa-thepeninsulaqatar.com-en","country":"QA","language":"en","name":"The Peninsula","homepage":"https://thepeninsulaqatar.com/","url":"https://thepeninsulaqatar.com/","kind":"discovery-candidate"}
+          {"id":"qa-raya.com-ar","country":"QA","language":"ar","name":"Al Raya","homepage":"https://raya.com/","url":"https://raya.com/","kind":"discovery-candidate"}
+          {"id":"qa-qna.org.qa-ar","country":"QA","language":"ar","name":"Qatar News Agency","homepage":"https://qna.org.qa/","url":"https://qna.org.qa/","kind":"discovery-candidate"}
+          JSONL
+      - name: Collect additional catalog editions and push metadata
+        timeout-minutes: 5
+        continue-on-error: true
+        env:
+          CHRONA_NEWS_PUSH_KEY: ${{ secrets.CHRONA_NEWS_PUSH_KEY }}
+          CHRONA_NEWS_METADATA_DENY: ${{ vars.CHRONA_NEWS_METADATA_DENY }}
+          CHRONA_NEWS_DIRECT_METADATA_IDS: ${{ vars.CHRONA_NEWS_DIRECT_METADATA_IDS }}
+        run: |
+          cat > chrona_multi.py <<'PY'
+          import datetime as dt, email.utils, hashlib, hmac, html, json, os, re, sys, time
+          import urllib.parse as u, urllib.request as req, urllib.error
+          import xml.etree.ElementTree as ET
+          from collections import Counter, defaultdict
+          from concurrent.futures import ThreadPoolExecutor
+          from pathlib import Path
+          UTC=dt.timezone.utc
+          CATALOG=[json.loads(line) for line in Path(__file__).with_name('chrona_catalog.jsonl').read_text(encoding='utf-8').splitlines() if line.strip()]
+          BY_ID={s['id']:s for s in CATALOG}
+          CORE={'gb-bbc.com-en','de-dw.com-en','gb-reuters.com-en'}
+          MODEL='facebook/m2m100_418M'
+          REV='55c2e61bbf05dfb8d7abccdc3fae6fc8512fd636'
+          CACHE=Path('.chrona-translation-cache.json')
+          SUPPORTED=set('ar be de en es fi fr he hi hy id it ja kk ko nl no pl pt ru sv th tr uk uz vi zh'.split())
+
+          def now(): return dt.datetime.now(UTC)
+          def allowed(url, hosts):
+              try:
+                  p=u.urlsplit(url); host=(p.hostname or '').lower()
+                  return p.scheme=='https' and p.port in (None,443) and not p.username and not p.password and len(url)<=4096 and any(host==x or host.endswith('.'+x) for x in hosts)
+              except (ValueError,TypeError): return False
+          class Redirect(req.HTTPRedirectHandler):
+              def __init__(self,hosts): self.hosts=hosts
+              def redirect_request(self,r,fp,code,msg,headers,newurl):
+                  if not allowed(newurl,self.hosts): raise ValueError('redirect rejected')
+                  return super().redirect_request(r,fp,code,msg,headers,newurl)
+          class NoRedirect(req.HTTPRedirectHandler):
+              def redirect_request(self,*args,**kw): return None
+
+          def fetch(url,hosts):
+              if not allowed(url,hosts): raise ValueError('host')
+              r=req.Request(url,headers={'User-Agent':'ChronaNewsCollector/2.7','Accept':'application/rss+xml, application/atom+xml, application/xml, text/xml'})
+              with req.build_opener(Redirect(hosts)).open(r,timeout=12) as res: raw=res.read(2_000_001)
+              if len(raw)>2_000_000 or re.search(br'<!\s*(DOCTYPE|ENTITY)',raw,re.I): raise ValueError('unsafe feed')
+              return raw
+
+          def text(el,name):
+              e=next((x for x in el if x.tag.rsplit('}',1)[-1]==name),None)
+              return ''.join(e.itertext()).strip() if e is not None else ''
+          def stamp(el):
+              val=text(el,'pubDate') or text(el,'date') or text(el,'published') or text(el,'updated')
+              try: d=dt.datetime.fromisoformat(val.replace('Z','+00:00'))
+              except ValueError:
+                  try: d=email.utils.parsedate_to_datetime(val)
+                  except (ValueError,TypeError,OverflowError): return None
+              if not d or not d.tzinfo: return None
+              d=d.astimezone(UTC)
+              if d>now()+dt.timedelta(hours=1) or d<now()-dt.timedelta(days=3): return None
+              return d.isoformat()
+          def parse(raw,s,google):
+              if re.search(br'<!\s*(DOCTYPE|ENTITY)',raw,re.I): raise ValueError('unsafe XML')
+              root=ET.fromstring(raw); rows=[]; seen=set(); domain=u.urlsplit(s['homepage']).hostname
+              if root.tag.rsplit('}',1)[-1].lower() not in ('rss','rdf','feed'): raise ValueError('feed type')
+              for el in root.iter():
+                  if el.tag.rsplit('}',1)[-1] not in ('item','entry'): continue
+                  title=' '.join(html.unescape(text(el,'title')).split())[:300]
+                  link=text(el,'link')
+                  if not link:
+                      link=next((x.get('href','') for x in el if x.tag.rsplit('}',1)[-1]=='link' and x.get('rel','alternate')=='alternate'),'')
+                  if google:
+                      src=next((x for x in el if x.tag.rsplit('}',1)[-1]=='source'),None)
+                      if src is None or not allowed(src.get('url',''),[domain]): continue
+                      if not allowed(link,['news.google.com']) or u.urlsplit(link).hostname!='news.google.com' or not u.urlsplit(link).path.startswith('/rss/articles/'): continue
+                  elif not allowed(link,[domain]): continue
+                  date=stamp(el)
+                  if not title or not date or title.casefold() in seen: continue
+                  seen.add(title.casefold()); rows.append({'source':s['id'],'title':title,'url':link,'published_at':date,'via':'google_news' if google else 'rss'})
+                  if len(rows)>=6: break
+              return rows
+
+          def google_url(s):
+              lang=s['language']; country=s['country']; domain=u.urlsplit(s['homepage']).hostname
+              # Google News does not have a locale for every country. Prefer matching language editions.
+              regions={'en':country if country in {'US','GB','CA','AU','NZ','IN','ZA','IE','SG'} else 'US','es':'ES' if country=='ES' else ('MX' if country=='MX' else 'AR'),'fr':'CA' if country=='CA' else 'FR','de':'DE','pt':'BR' if country=='BR' else 'PT','nl':'NL','zh':'CN','ar':'AE','ru':'RU','uk':'UA','ja':'JP','ko':'KR','it':'IT','pl':'PL','tr':'TR','sv':'SE','fi':'FI','no':'NO','he':'IL','hi':'IN','th':'TH','vi':'VN','id':'ID'}
+              gl=regions.get(lang,'US'); locale=lang if lang in regions else 'en'
+              # Google News Chinese edition uses zh-Hans; fallback to language-neutral query if no local edition.
+              if locale=='zh': gl='TW'; locale='zh-Hant'
+              return 'https://news.google.com/rss/search?'+u.urlencode({'q':'site:'+domain+' when:2d','hl':locale+'-'+gl if '-' not in locale else locale,'gl':gl,'ceid':gl+':'+locale})
+
+          def collect_source(s):
+              # Only public headline/link/date metadata. No articles, descriptions or images.
+              # Direct RSS is opt-in for editions whose metadata terms have been checked.
+              direct=set(os.environ.get('CHRONA_NEWS_DIRECT_METADATA_IDS','').replace(',',' ').split())
+              if s['id'] in direct and s['kind']=='rss-candidate':
+                  try:
+                      rows=parse(fetch(s['url'],[u.urlsplit(s['url']).hostname]),s,False)
+                      if rows: return rows
+                  except Exception as e: print('DIRECT_METADATA_ERROR',s['id'],type(e).__name__,flush=True)
+              try: return parse(fetch(google_url(s),['news.google.com']),s,True)
+              except Exception as e: print('CATALOG_SOURCE_ERROR',s['id'],type(e).__name__,flush=True); return []
+
+          def select(slot):
+              denied=set(os.environ.get('CHRONA_NEWS_METADATA_DENY','').replace(',',' ').split())
+              extra=[s for s in CATALOG if s['id'] not in CORE and s['id'] not in denied]
+              priority=[s for s in extra if s['country']=='ES']; rotating=[s for s in extra if s['country']!='ES']
+              if not rotating: return priority
+              offset=(slot*16)%len(rotating)
+              return priority+(rotating[offset:]+rotating[:offset])[:16]
+
+          def send(rows):
+              if not rows:return
+              # Pace pushes; the existing server allows 20 requests/minute.
+              delay=4-(time.monotonic()-getattr(send,'last',-100))
+              if delay>0:time.sleep(delay)
+              send.last=time.monotonic()
+              # Each payload contains entire groups, not partial groups. Always preserve reviews across runs.
+              key=os.environ.get('CHRONA_NEWS_PUSH_KEY','')
+              if not re.fullmatch(r'[a-f0-9]{64}',key): raise ValueError('Missing or invalid CHRONA_NEWS_PUSH_KEY')
+              raw=json.dumps({'schema':1,'collected_at':now().isoformat(),'items':rows,'reviews_enabled':True},ensure_ascii=False,separators=(',',':')).encode()
+              if len(rows)>180 or len(raw)>1048576: raise ValueError('snapshot limit')
+              signature='sha256='+hmac.new(key.encode(),raw,hashlib.sha256).hexdigest()
+              request=req.Request('https://appchrona.site/api/v1/news/ingest',data=raw,headers={'Content-Type':'application/json','X-Chrona-Signature':signature,'User-Agent':'ChronaNewsCollector/2.7'},method='POST')
+              for attempt in range(2):
+                  try:
+                      with req.build_opener(NoRedirect()).open(request,timeout=25) as res:
+                          out=json.loads(res.read(4096)); print('MULTI_PUSH',res.status,out.get('status'),'count:',out.get('count'),flush=True)
+                          if res.status!=200 or out.get('status') not in ('ok','duplicate'): raise ValueError('snapshot rejected')
+                          return
+                  except urllib.error.HTTPError as e:
+                      print('MULTI_PUSH_ERROR',e.code,e.read(4096).decode(errors='replace')[:200],flush=True)
+                      if e.code==429 and attempt==0:
+                          time.sleep(65); continue
+                      raise
+
+          def collect():
+              # Workflow run number advances even when GitHub delays a scheduled job.
+              slot=int(os.environ.get('GITHUB_RUN_NUMBER','1'))-1
+              selected=select(slot); print('CATALOG_EDITIONS',len(CATALOG),'MULTI_SELECTED',len(selected),flush=True)
+              rows=[]
+              with ThreadPoolExecutor(max_workers=5) as pool:
+                  # Completion order: each ready edition is published without waiting for slow feeds.
+                  from concurrent.futures import as_completed
+                  jobs={pool.submit(collect_source,s):s for s in selected}
+                  pending=[]; last=time.monotonic()
+                  for f in as_completed(jobs):
+                      s=jobs[f]; got=f.result(); rows.extend(got); pending.extend(got)
+                      print('MULTI_SOURCE',s['id'],len(got),flush=True)
+                      if pending and (len(pending)>=30 or time.monotonic()-last>=15):
+                          send(pending); pending=[]; last=time.monotonic()
+                  if pending: send(pending)
+              Path('news-multi.json').write_text(json.dumps(rows,ensure_ascii=False),encoding='utf-8')
+              print('MULTI_ARTICLES',len(rows),flush=True)
+
+          def cached_load():
+              try:
+                  if CACHE.stat().st_size>4_000_000:return {}
+                  obj=json.loads(CACHE.read_text()); cutoff=int(time.time())-7*86400
+                  return {k:v for k,v in obj.items() if isinstance(v,list) and len(v)==2 and isinstance(v[0],int) and v[0]>=cutoff and isinstance(v[1],str) and len(v[1])<=300}
+              except (OSError,ValueError,TypeError,AttributeError):return {}
+          def cached_save(cache):
+              newest=sorted(cache.items(),key=lambda x:x[1][0],reverse=True)[:5000]
+              CACHE.write_text(json.dumps(dict(newest),ensure_ascii=False),encoding='utf-8')
+          def numeric(text):return Counter(re.findall(r'\d+',text))
+          def valid(src,dst,target='ru'):
+              return bool(dst and len(dst)<=300 and re.search(r'[А-Яа-яЁё]' if target=='ru' else r'[A-Za-z]',dst) and numeric(src)==numeric(dst))
+          class MultiTranslator:
+              def __init__(self):self.model=None;self.cache=cached_load()
+              def load(self):
+                  if self.model is not None:return
+                  import torch
+                  from transformers import M2M100Tokenizer,M2M100ForConditionalGeneration
+                  torch.set_num_threads(min(4,os.cpu_count() or 2)); self.torch=torch
+                  self.tok=M2M100Tokenizer.from_pretrained(MODEL,revision=REV,trust_remote_code=False)
+                  self.model=M2M100ForConditionalGeneration.from_pretrained(MODEL,revision=REV,trust_remote_code=False,use_safetensors=False).eval()
+              def many(self,lang,titles,target='ru'):
+                  if lang==target:return {t:t for t in titles if valid(t,t,target)}
+                  if lang not in SUPPORTED:return {}
+                  result={}; todo=[]
+                  for t in dict.fromkeys(titles):
+                      k=hashlib.sha256((REV+'\n'+lang+'\n'+target+'\n'+t).encode()).hexdigest()
+                      v=self.cache.get(k)
+                      if v and valid(t,v[1],target):result[t]=v[1]
+                      else:todo.append((t,k))
+                  if not todo:return result
+                  self.load(); self.tok.src_lang=lang
+                  def batch(rows):
+                      try:
+                          x=self.tok([t for t,k in rows],padding=True,truncation=True,max_length=256,return_tensors='pt')
+                          with self.torch.inference_mode(): output=self.model.generate(**x,forced_bos_token_id=self.tok.get_lang_id(target),num_beams=2,max_new_tokens=160)
+                          for (src,k),dst in zip(rows,self.tok.batch_decode(output,skip_special_tokens=True)):
+                              dst=' '.join(dst.split());
+                              if valid(src,dst,target):result[src]=dst;self.cache[k]=[int(time.time()),dst]
+                      except Exception as e:
+                          if len(rows)>1:
+                              n=len(rows)//2;batch(rows[:n]);batch(rows[n:])
+                          else: print('MULTI_TRANSLATE_ITEM_ERROR',type(e).__name__,flush=True)
+                  for i in range(0,len(todo),8):batch(todo[i:i+8])
+                  cached_save(self.cache);return result
+
+          def language(row):
+              s=BY_ID[row['source']]; declared=s['language']; title=row['title']
+              if declared not in SUPPORTED:return declared
+              # Short headline language ID is heuristic. Keep catalog language unless the detection is confident.
+              try:
+                  from langid.langid import LanguageIdentifier, model
+                  if not hasattr(language,'detector'):language.detector=LanguageIdentifier.from_modelstring(model,norm_probs=True)
+                  detected,p=language.detector.classify(title)
+                  if p>=0.97 and detected in SUPPORTED:return detected
+              except Exception:pass
+              return declared
+
+          def words(text):return set(re.findall(r'[а-яё]{4,}',text.lower()))-{'сообщает','заявил','сказал','новости','после','перед','который','которые','будет','могут','сегодня','новый','новая','новые'}
+          def similarity(a,b):
+              aa,bb=words(a),words(b); shared=aa&bb
+              if len(shared)<4 or len(shared)/max(1,min(len(aa),len(bb)))<.8:return 0
+              if numeric(a) and numeric(b) and numeric(a)!=numeric(b):return 0
+              return len(shared)/max(1,len(aa|bb))
+          def enrich():
+              rows=json.loads(Path('news-multi.json').read_text()); groups=defaultdict(list)
+              for row in rows:groups[language(row)].append(row)
+              translator=MultiTranslator(); count=Counter(); ready=[]
+              # Each language group is translated independently. Publish complete source groups after translation.
+              for lang,group in groups.items():
+                  if lang not in SUPPORTED: print('MULTI_LANGUAGE_UNSUPPORTED',lang,len(group),flush=True);count['unavailable']+=len(group);continue
+                  try: translated=translator.many(lang,[r['title'] for r in group])
+                  except Exception as e: print('MULTI_TRANSLATOR_ERROR',lang,type(e).__name__,flush=True);count['unavailable']+=len(group);continue
+                  for row in group:
+                      title=translated.get(row['title'])
+                      if not title: count['unavailable']+=1;continue
+                      row['title_ru']=title
+                      row['review']={'kind':'headline','text':('По заголовку '+BY_ID[row['source']]['name']+': '+title)[:400],'links':[],'generated_at':now().isoformat()};count['headline']+=1;ready.append(row)
+                  # Send all entries for sources affected in this language, preserving others in those groups.
+                  ids={r['source'] for r in group if r.get('review')}
+                  if ids:send([r for r in rows if r['source'] in ids])
+                  print('MULTI_TRANSLATED',lang,len(translated),'/',len(group),flush=True)
+              # Compare independently attributed headlines in Russian. Do not claim fact verification.
+              changed=set()
+              for row in ready:
+                  a=row['title_ru']; related=[]
+                  d=dt.datetime.fromisoformat(row['published_at'])
+                  for other in ready:
+                      if row['source']==other['source'] or u.urlsplit(BY_ID[row['source']]['homepage']).hostname==u.urlsplit(BY_ID[other['source']]['homepage']).hostname:continue
+                      if abs((d-dt.datetime.fromisoformat(other['published_at'])).total_seconds())>36*3600:continue
+                      s=similarity(a,other['title_ru'])
+                      if s>=.70:related.append((s,other))
+                  if related:
+                      other=max(related,key=lambda x:x[0])[1]
+                      if other['url']==row['url']:continue
+                      row['review']={'kind':'related','text':'По заголовку '+BY_ID[row['source']]['name']+': '+a+'\nПохожее сообщение '+BY_ID[other['source']]['name']+': '+other['title_ru']+'\nАвтоматическое сопоставление заголовков, не независимое подтверждение события.','links':[row['url'],other['url']],'generated_at':now().isoformat()};changed.add(row['source']);count['related']+=1;count['headline']-=1
+              if changed:send([r for r in rows if r['source'] in changed])
+              # Use the same conservative official matching rules as the existing collector.
+              # A translated headline is only a candidate, not independent evidence.
+              try:
+                  import chrona_core_enrichment as core
+                  records=json.loads(Path('chrona-official.json').read_text())
+                  for vals in records.values():
+                      for v in vals:v['stamp']=dt.datetime.fromisoformat(v['stamp'])
+                  official=[v for k,vals in records.items() if k!='USGS' for v in vals]; quakes=records.get('USGS',[])
+                  fact_sources=set()
+                  for lang,group in groups.items():
+                      if lang not in SUPPORTED:continue
+                      group=[r for r in group if r.get('title_ru')]
+                      if not group:continue
+                      try:english=translator.many(lang,[r['title'] for r in group],target='en')
+                      except Exception:continue
+                      for row in group:
+                          en=english.get(row['title']);
+                          if not en:continue
+                          pivot={**row,'title':en,'source':BY_ID[row['source']]['name']}
+                          q=core.match_quake(pivot,quakes); o=core.match_official(pivot,official) if not q else None
+                          if not (o or q):continue
+                          terms=[o['title'],o['summary']] if o else [q['place']]
+                          try: tr=translator.many('en',[t for t in terms if t]);tr[core.display_title(en)]=row['title_ru']
+                          except Exception:continue
+                          review=core.render(pivot,o,q,[],tr,now().isoformat())
+                          if review and review['kind']=='facts':
+                              count[row['review']['kind']]-=1;count['facts']+=1;row['review']=review;fact_sources.add(row['source'])
+                  if fact_sources:send([r for r in rows if r['source'] in fact_sources])
+              except (OSError,ValueError,ImportError) as e: print('MULTI_FACTS_UNAVAILABLE',type(e).__name__,flush=True)
+              print('MULTI_REVIEWS_FACTS',count['facts'],flush=True)
+              print('MULTI_REVIEWS_HEADLINE',count['headline'],'MULTI_REVIEWS_RELATED',count['related'],'MULTI_REVIEWS_UNAVAILABLE',count['unavailable'],flush=True)
+              if rows and not ready:raise SystemExit('No multilingual reviews produced; base news already sent')
+          if __name__=='__main__':
+              {'collect':collect,'enrich':enrich}[sys.argv[1]]()
+          PY
+          python3 chrona_multi.py collect
       - name: Prepare local Python translator
         uses: actions/setup-python@v5
         with:
@@ -214,17 +723,9 @@ jobs:
         run: |
           python -m pip install --disable-pip-version-check --index-url https://download.pytorch.org/whl/cpu torch==2.8.0
           python -m pip install --disable-pip-version-check transformers==4.57.6 sentencepiece==0.2.1 sacremoses==0.1.1
-      - name: Collect official facts and build Russian reviews
-        timeout-minutes: 10
-        continue-on-error: false
-        env:
-          CHRONA_TRANSLATION_READY: ${{ steps.translation.outcome == 'success' }}
-          CHRONA_NEWS_PUSH_KEY: ${{ secrets.CHRONA_NEWS_PUSH_KEY }}
-          HF_HUB_DISABLE_XET: '1'
-          HF_HUB_DISABLE_TELEMETRY: '1'
-          TOKENIZERS_PARALLELISM: 'false'
+      - name: Prepare official enrichment script 1/2
         run: |
-          python - <<'PY'
+          cat > chrona_core_enrichment.py <<'PY'
           """CHRONA R62.6 enrichment. No paid API; no full publisher articles."""
           import datetime as dt
           import email.utils
@@ -435,6 +936,10 @@ jobs:
               d=parse_date(row.get('published_at'))
               if not d: return None
               matches=[]
+          PY
+      - name: Prepare official enrichment script 2/2
+        run: |
+          cat >> chrona_core_enrichment.py <<'PY'
               for r in {x['url']:x for x in records}.values():
                   if abs((d-r['stamp']).total_seconds())>48*3600: continue
                   s=score(row['title'],r['title'])
@@ -619,6 +1124,8 @@ jobs:
                   for row in batch:
                       key=(row['source'],row['url']); o,q=matched[key] or (None,None)
                       review=render(row,o,q,peers[key],translated,now().isoformat())
+                      title_ru=translated.get(display_title(row['title']),'')
+                      if title_ru and len(title_ru)<=400:row['title_ru']=title_ru
                       if review:
                           row['review']=review; counts[review['kind']]+=1; changed+=1
                           if peers[key]: counts['with_peers']+=1
@@ -634,6 +1141,7 @@ jobs:
               official=collect_official(); translator=None
               # UK-related searches supplement fixed feed list, without retrieving publishers' articles.
               official['GOV.UK search']=targeted_official(doc['items'],[r for k,v in official.items() if k!='USGS' for r in v])
+              Path('chrona-official.json').write_text(json.dumps(official,default=lambda v:v.isoformat(),ensure_ascii=False),encoding='utf-8')
               if os.environ.get('CHRONA_TRANSLATION_READY')=='true':
                   try: translator=Translator()
                   except Exception as e: print('TRANSLATION_UNAVAILABLE',type(e).__name__,flush=True)
@@ -644,6 +1152,17 @@ jobs:
 
           if __name__=='__main__': main()
           PY
+      - name: Collect official facts and build Russian reviews
+        timeout-minutes: 10
+        continue-on-error: false
+        env:
+          CHRONA_TRANSLATION_READY: ${{ steps.translation.outcome == 'success' }}
+          CHRONA_NEWS_PUSH_KEY: ${{ secrets.CHRONA_NEWS_PUSH_KEY }}
+          HF_HUB_DISABLE_XET: '1'
+          HF_HUB_DISABLE_TELEMETRY: '1'
+          TOKENIZERS_PARALLELISM: 'false'
+        run: |
+          python chrona_core_enrichment.py
       - name: Send enriched reviews to Timeweb
         if: ${{ hashFiles('news-enriched.json') != '' }}
         env:
@@ -670,3 +1189,29 @@ jobs:
               except Exception: pass
               raise SystemExit('Enriched snapshot rejected')
           PY
+      - name: Cache multilingual model
+        if: ${{ !cancelled() && hashFiles('news-multi.json') != '' }}
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/chrona-multi-hf/hub
+          key: chrona-m2m100-55c2e61-v1
+      - name: Cache multilingual translations
+        if: ${{ !cancelled() && hashFiles('news-multi.json') != '' }}
+        uses: actions/cache@v4
+        with:
+          path: .chrona-translation-cache.json
+          key: chrona-multi-text-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            chrona-multi-text-v1-
+      - name: Translate and enrich multilingual catalog
+        if: ${{ !cancelled() && steps.translation.outcome == 'success' && hashFiles('news-multi.json') != '' }}
+        timeout-minutes: 14
+        env:
+          CHRONA_NEWS_PUSH_KEY: ${{ secrets.CHRONA_NEWS_PUSH_KEY }}
+          HF_HOME: /home/runner/.cache/chrona-multi-hf
+          HF_HUB_DISABLE_XET: '1'
+          HF_HUB_DISABLE_TELEMETRY: '1'
+          TOKENIZERS_PARALLELISM: 'false'
+        run: |
+          python -m pip install --disable-pip-version-check langid==1.1.6
+          python chrona_multi.py enrich
