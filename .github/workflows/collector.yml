@@ -2,18 +2,39 @@ name: CHRONA News Collector
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
 
 permissions: {}
+
+concurrency:
+  group: chrona-news-push
+  cancel-in-progress: false
 
 jobs:
   collect:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - name: Install thumbnail encoder
+        if: ${{ vars.CHRONA_NEWS_IMAGE_SOURCES != '' }}
+        run: python3 -m pip install --disable-pip-version-check Pillow
       - name: Collect news
+        env:
+          CHRONA_NEWS_IMAGE_SOURCES: ${{ vars.CHRONA_NEWS_IMAGE_SOURCES }}
         run: |
           python3 - <<'PY'
           import datetime as dt
+          import os, io, base64, warnings
+          from concurrent.futures import ThreadPoolExecutor
+          image_sources = set(os.environ.get('CHRONA_NEWS_IMAGE_SOURCES','').replace(',', ' ').split())
+          media_domains = {'BBC': ('bbc.com','bbc.co.uk','bbci.co.uk'),
+                           'DW': ('dw.com','dw.de','dw-world.de'),
+                           'Reuters': ('reuters.com','reutersmedia.net')}
+          if image_sources & media_domains.keys():
+              from PIL import Image, ImageOps
+              Image.MAX_IMAGE_PIXELS = 12000000
+              warnings.simplefilter('error', Image.DecompressionBombWarning)
           import email.utils
           import html
           import json
@@ -46,6 +67,41 @@ jobs:
                   except ValueError: return None
               if d is None or d.tzinfo is None: return None
               return d.astimezone(dt.timezone.utc).isoformat()
+          def candidate(item, name, base):
+              if name not in image_sources: return None
+              for el in item.iter():
+                  tag = el.tag.rsplit('}',1)[-1].lower()
+                  if tag == 'thumbnail' or (tag in ('content','enclosure') and (el.get('medium')=='image' or el.get('type','').startswith('image/'))):
+                      url = u.urljoin(base, el.get('url',''))
+                      if el.get('url') and len(url)<=2048 and allowed(url, media_domains[name]) and u.urlsplit(url).port in (None,443):
+                          credit = text(el,'credit') or text(item,'credit')
+                          return (url,credit[:200])
+              return None
+          class MediaRedirect(req.HTTPRedirectHandler):
+              def __init__(self, domains): self.domains=domains
+              def redirect_request(self, request, fp, code, msg, headers, newurl):
+                  if not allowed(newurl,self.domains) or u.urlsplit(newurl).port not in (None,443): raise ValueError('Unapproved media redirect')
+                  return super().redirect_request(request,fp,code,msg,headers,newurl)
+          def thumbnail(row):
+              selected = row.pop('_media',None)
+              if not selected: return None
+              try:
+                  url,credit=selected
+                  opener=req.build_opener(MediaRedirect(media_domains[row['source']]))
+                  request=req.Request(url,headers={'User-Agent':'ChronaNewsCollector/2.2','Accept':'image/jpeg,image/png,image/webp'})
+                  with opener.open(request,timeout=5) as response:
+                      if response.headers.get_content_type() not in ('image/jpeg','image/png','image/webp'): return None
+                      raw=response.read(1500001)
+                  if len(raw)>1500000: return None
+                  with Image.open(io.BytesIO(raw),formats=['JPEG','PNG','WEBP']) as img:
+                      img=ImageOps.exif_transpose(img).convert('RGB')
+                      img.thumbnail((240,160))
+                      for quality in (65,50,35,25):
+                          buf=io.BytesIO(); img.save(buf,format='JPEG',quality=quality,optimize=True)
+                          data=base64.b64encode(buf.getvalue()).decode('ascii')
+                          if len(data)<=12000: return {'type':'image/jpeg','data':data,'credit':credit}
+              except Exception: return None
+              return None
           def parse(raw, name, domains, google):
               if b'<!DOCTYPE' in raw.upper() or b'<!ENTITY' in raw.upper():
                   raise ValueError('DTD rejected')
@@ -64,6 +120,8 @@ jobs:
                   elif not allowed(link,domains): continue
                   if not title or len(link)>4096: continue
                   rows.append({'source':name,'title':title,'url':link,'published_at':published(item),'via':'google_news' if google else 'rss'})
+                  media=candidate(item,name,link)
+                  if media: rows[-1]['_media']=media
                   if len(rows)>=60: break
               return rows
           all_rows, statuses, seen = [], {}, set()
@@ -87,16 +145,65 @@ jobs:
                   statuses[name] = {'count':0,'status':'error','error':type(exc).__name__}
                   print(f'{name}: {type(exc).__name__}: {exc}')
           all_rows.sort(key=lambda r:r['published_at'] or '',reverse=True)
-          with open('news.json','w',encoding='utf-8') as f:
-              json.dump({'schema':1,'collected_at':now.isoformat(),'sources':statuses,'items':all_rows},f,ensure_ascii=False,indent=2)
+          # Only configured, authorized sources; bound work, bytes and per-source share.
+          candidates=[]; counts={}
+          for row in all_rows:
+              name=row['source']
+              if row.get('_media') and counts.get(name,0)<30:
+                  candidates.append(row); counts[name]=counts.get(name,0)+1
+          budgets={}; image_count=0
+          with ThreadPoolExecutor(max_workers=8) as pool:
+              for row, image in zip(candidates,pool.map(thumbnail,candidates)):
+                  if not image: continue
+                  name=row['source']; size=len(image['data'])
+                  if budgets.get(name,0)+size<=200000:
+                      row['image']=image; budgets[name]=budgets.get(name,0)+size; image_count+=1
+          for row in all_rows: row.pop('_media',None)
+          doc={'schema':1,'collected_at':now.isoformat(),'sources':statuses,'items':all_rows}
+          raw=json.dumps(doc,ensure_ascii=False,separators=(',',':')).encode('utf-8')
+          # Keep the existing signed ingest size limit; drop oldest thumbnails first.
+          for row in reversed(all_rows):
+              if len(raw)<=1048576: break
+              if row.pop('image',None):
+                  image_count-=1; raw=json.dumps(doc,ensure_ascii=False,separators=(',',':')).encode('utf-8')
+          with open('news.json','wb') as f: f.write(raw)
+          print(f'TOTAL_IMAGES={image_count}')
           print(f'TOTAL_ARTICLES={len(all_rows)}')
           if not all_rows: raise SystemExit('No usable articles collected')
           PY
       - name: Save news snapshot
-        if: always()
+        if: ${{ always() && vars.CHRONA_NEWS_IMAGE_SOURCES == '' }}
         uses: actions/upload-artifact@v7
         with:
           name: chrona-news-snapshot
           path: news.json
           if-no-files-found: warn
           retention-days: 1
+      - name: Send signed news to Timeweb
+        env:
+          CHRONA_NEWS_PUSH_KEY: ${{ secrets.CHRONA_NEWS_PUSH_KEY }}
+        run: |
+          python3 - <<'PY'
+          import os, re, hmac, hashlib, json, urllib.request, urllib.error
+          key = os.environ.get('CHRONA_NEWS_PUSH_KEY','')
+          if not re.fullmatch(r'[a-f0-9]{64}', key):
+              raise SystemExit('Missing or invalid CHRONA_NEWS_PUSH_KEY')
+          with open('news.json','rb') as f:
+              body = f.read(1048577)
+          if len(body)>1048576:
+              raise SystemExit('Snapshot exceeds size limit')
+          signature = 'sha256=' + hmac.new(key.encode(),body,hashlib.sha256).hexdigest()
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*args,**kwargs): return None
+          request = urllib.request.Request('https://appchrona.site/api/v1/news/ingest',data=body,headers={'Content-Type':'application/json','X-Chrona-Signature':signature,'User-Agent':'ChronaNewsCollector/2.0'},method='POST')
+          try:
+              with urllib.request.build_opener(NoRedirect()).open(request,timeout=25) as response:
+                  result=json.loads(response.read(4096))
+                  print('HTTP:',response.status,'status:',result.get('status'),'count:',result.get('count'))
+                  if response.status!=200 or result.get('status') not in ('ok','duplicate'): raise SystemExit('Snapshot not accepted')
+          except urllib.error.HTTPError as e:
+              print('HTTP:', e.code)
+              try: print('Code:',json.loads(e.read(4096)).get('code','unknown'))
+              except Exception: pass
+              raise SystemExit('Snapshot rejected')
+          PY
