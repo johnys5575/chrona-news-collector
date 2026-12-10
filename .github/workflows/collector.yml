@@ -15,7 +15,7 @@ concurrency:
 jobs:
   collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 14
+    timeout-minutes: 15
     steps:
       - name: Collect news
         env:
@@ -215,21 +215,26 @@ jobs:
           python -m pip install --disable-pip-version-check --index-url https://download.pytorch.org/whl/cpu torch==2.8.0
           python -m pip install --disable-pip-version-check transformers==4.57.6 sentencepiece==0.2.1 sacremoses==0.1.1
       - name: Collect official facts and build Russian reviews
-        timeout-minutes: 6
-        continue-on-error: true
+        timeout-minutes: 10
+        continue-on-error: false
         env:
           CHRONA_TRANSLATION_READY: ${{ steps.translation.outcome == 'success' }}
+          CHRONA_NEWS_PUSH_KEY: ${{ secrets.CHRONA_NEWS_PUSH_KEY }}
           HF_HUB_DISABLE_XET: '1'
           HF_HUB_DISABLE_TELEMETRY: '1'
           TOKENIZERS_PARALLELISM: 'false'
         run: |
           python - <<'PY'
-          """CHRONA R62.4 enrichment. No paid API; no full publisher articles."""
+          """CHRONA R62.5 enrichment. No paid API; no full publisher articles."""
           import datetime as dt
           import email.utils
           import html
           import json
           import math
+          import time
+          import hmac
+          import hashlib
+          import urllib.error
           import os
           import re
           import urllib.parse as u
@@ -296,7 +301,7 @@ jobs:
           def fetch(url, hosts):
               if not allowed(url,hosts): raise ValueError('unexpected URL')
               opener=req.build_opener(Redirect(hosts))
-              request=req.Request(url,headers={'User-Agent':'ChronaNewsCollector/2.4','Accept':'application/json,application/rss+xml,application/xml,text/xml'})
+              request=req.Request(url,headers={'User-Agent':'ChronaNewsCollector/2.5','Accept':'application/json,application/rss+xml,application/xml,text/xml'})
               with opener.open(request,timeout=12) as res:
                   raw=res.read(2_000_001)
               if len(raw)>2_000_000: raise ValueError('oversize')
@@ -308,9 +313,10 @@ jobs:
               if not now()-dt.timedelta(days=5)<=stamp<=now()+dt.timedelta(hours=1): return None
               return {'label':label,'title':title,'summary':brief(summary),'url':url,'stamp':stamp,'credit':credit}
 
-          def govuk():
+          def govuk(query=None):
               hosts={'www.gov.uk'}
               params={'count':100,'order':'-public_timestamp','filter_content_purpose_supergroup':'news_and_communications','fields':'title,description,link,public_timestamp'}
+              if query: params.update(q=query,count=20)
               raw=fetch('https://www.gov.uk/api/search.json?'+u.urlencode(params),hosts)
               rows=json.loads(raw).get('results',[]); out=[]
               for r in rows[:100]:
@@ -332,7 +338,7 @@ jobs:
                       return ''.join(el.itertext()) if el is not None else ''
                   link=u.urljoin(url,get('link').strip())
                   if not allowed(link,hosts) or not u.urlsplit(link).path.startswith(path_prefix): continue
-                  rec=official_record(label,get('title'),get('description'),link,get('pubDate') or get('date'),credit,hosts)
+                  rec=official_record(label,get('title'),'' if label in ('ЕЦБ','Совет ЕС') else get('description'),link,get('pubDate') or get('date'),credit,hosts)
                   if rec: out.append(rec)
                   if len(out)>=100: break
               return out
@@ -363,20 +369,45 @@ jobs:
                   except (KeyError,ValueError,TypeError,IndexError,OverflowError,OSError): continue
               return out
 
+          def nasa():
+              return rss('https://www.nasa.gov/news-release/feed/',{'www.nasa.gov','nasa.gov'},'NASA','NASA; краткие метаданные пресс-релиза.', '/news-release/')
+
+          def bls():
+              return rss('https://www.bls.gov/feed/bls_latest.rss',{'www.bls.gov'},'BLS США','U.S. Bureau of Labor Statistics; краткие метаданные.', '/')
+
+          def ecb():
+              return rss('https://www.ecb.europa.eu/rss/press.html',{'www.ecb.europa.eu'},'ЕЦБ','European Central Bank; заголовок официального сообщения.', '/press/')
+
+          def justice():
+              hosts={'www.justice.gov','justice.gov'}
+              params={'fields':'date,title,url,uuid','sort':'date','direction':'DESC','pagesize':50}
+              data=json.loads(fetch('https://www.justice.gov/api/v1/press_releases.json?'+u.urlencode(params),hosts)); out=[]
+              for r in data.get('results',[])[:50]:
+                  try: stamp=dt.datetime.fromtimestamp(int(r['date']),UTC).isoformat()
+                  except (ValueError,TypeError,KeyError,OverflowError,OSError): continue
+                  rec=official_record('Минюст США',r.get('title'),' ',r.get('url'),stamp,'U.S. Department of Justice; заголовок официального сообщения.',hosts)
+                  if rec: out.append(rec)
+              return out
+
           def collect_official():
               result={}
-              funcs={'GOV.UK':govuk,'Federal Reserve':federal,'Council EU':council,'USGS':usgs}
-              with ThreadPoolExecutor(max_workers=4) as pool:
+              funcs={'GOV.UK':govuk,'Federal Reserve':federal,'Council EU':council,'USGS':usgs,'NASA':nasa,'BLS':bls,'ECB':ecb,'DOJ':justice}
+              with ThreadPoolExecutor(max_workers=8) as pool:
                   pending={name:pool.submit(fn) for name,fn in funcs.items()}
                   for name,f in pending.items():
                       try: result[name]=f.result(); print('FACT_SOURCE',name,len(result[name]),flush=True)
                       except Exception as e: result[name]=[]; print('FACT_SOURCE_UNAVAILABLE',name,type(e).__name__,flush=True)
               return result
 
+          def display_title(text):
+              return re.sub(r"\s+-\s+(Reuters|BBC(?: News)?|DW|Deutsche Welle)\s*$","",text,flags=re.I)
+
           def canonical(text):
               text=re.sub(r'\s+-\s+(Reuters|BBC(?: News)?|DW|Deutsche Welle)\s*$','',text,flags=re.I)
               text=text.casefold().replace('u.s.','us').replace('u.k.','uk')
               text=re.sub(r'\bearthquakes?\b','earthquake',text)
+              text=re.sub(r'\b(?:central bank of europe|european central bank|ecb)\b','europeancentralbank',text)
+              text=re.sub(r'\b(?:department of justice|justice department|doj)\b','justicedepartment',text)
               text=re.sub(r'\b(?:federal reserve|fomc|fed)\b','federalreserve',text)
               text=re.sub(r'\b(?:european union|eu)\b','europeanunion',text)
               text=re.sub(r'\b(?:united kingdom|britain|uk)\b','britain',text)
@@ -404,7 +435,7 @@ jobs:
               d=parse_date(row.get('published_at'))
               if not d: return None
               matches=[]
-              for r in records:
+              for r in {x['url']:x for x in records}.values():
                   if abs((d-r['stamp']).total_seconds())>48*3600: continue
                   s=score(row['title'],r['title'])
                   if s>=0.60: matches.append((s,r))
@@ -440,6 +471,23 @@ jobs:
                   if s>=0.73 and s>matches.get(other['source'],(0,None))[0]: matches[other['source']]=(s,other)
               return [x[1] for x in sorted(matches.values(),key=lambda x:-x[0])]
 
+          def targeted_official(rows, existing):
+              candidates=[]
+              for row in rows:
+                  if match_official(row,existing): continue
+                  title=display_title(row['title'])
+                  if not re.search(r"\b(uk|britain|british|england|scotland|wales|london|downing street)\b",title,re.I): continue
+                  terms=[x for x in canonical(title) if x in tokens(title)]
+                  query=' '.join(dict.fromkeys(terms))[:160]
+                  if len(terms)>=3 and query and query not in candidates: candidates.append(query)
+              out=[]
+              # Sequential, bounded calls to the public API; no per-headline request storm.
+              for query in candidates[:8]:
+                  try: out.extend(govuk(query))
+                  except Exception as exc: print('FACT_SEARCH_ERROR',type(exc).__name__,flush=True)
+              print('FACT_SEARCH_QUERIES='+str(min(8,len(candidates))),flush=True)
+              return out
+
           class Translator:
               def __init__(self):
                   import torch
@@ -451,19 +499,25 @@ jobs:
                   self.cache={}
               def many(self,texts):
                   todo=list(dict.fromkeys(t for t in texts if t and t not in self.cache))
-                  for i in range(0,len(todo),8):
-                      batch=todo[i:i+8]
-                      x=self.tokenizer(batch,padding=True,truncation=True,max_length=256,return_tensors='pt')
-                      with self.torch.inference_mode():
-                          out=self.model.generate(**x,max_new_tokens=192,num_beams=2)
-                      for src,dst in zip(batch,self.tokenizer.batch_decode(out,skip_special_tokens=True)):
-                          # Reject missing numerals rather than silently accepting changed quantities.
-                          srcnums=Counter(re.findall(r'\d+',src)); dstnums=Counter(re.findall(r'\d+',dst))
-                          dst=clean(dst,1400)
-                          self.cache[src]=dst if re.search(r'[А-Яа-яЁё]',dst) and srcnums==dstnums else ''
+                  def batch_translate(batch):
+                      try:
+                          x=self.tokenizer(batch,padding=True,truncation=True,max_length=256,return_tensors='pt')
+                          with self.torch.inference_mode():
+                              out=self.model.generate(**x,max_new_tokens=192,num_beams=2)
+                          for src,dst in zip(batch,self.tokenizer.batch_decode(out,skip_special_tokens=True)):
+                              srcnums=Counter(re.findall(r'\d+',src)); dstnums=Counter(re.findall(r'\d+',dst))
+                              dst=clean(dst,1400)
+                              self.cache[src]=dst if re.search(r'[А-Яа-яЁё]',dst) and srcnums==dstnums else ''
+                      except Exception as exc:
+                          if len(batch)>1:
+                              n=len(batch)//2; batch_translate(batch[:n]); batch_translate(batch[n:])
+                          else:
+                              self.cache[batch[0]]=''; print('TRANSLATION_ITEM_FAILED',type(exc).__name__,flush=True)
+                  for i in range(0,len(todo),8): batch_translate(todo[i:i+8])
                   return {t:self.cache.get(t,'') for t in texts}
 
-          def chosen_rows(rows,matched,slot,limit=60):
+
+          def chosen_rows(rows,matched,slot,limit=180):
               selected=[]; keys=set()
               def add(row):
                   key=(row['source'],row['url'])
@@ -478,9 +532,10 @@ jobs:
               return selected
 
           def render(row,official,quake,related_rows,translated,stamp):
-              headline=translated.get(row['title'],'')
-              nearby=', '.join(x['source'] for x in related_rows)
-              compare=('\nПохожие заголовки: '+nearby+'. Это не независимая проверка.') if nearby else ''
+              headline=translated.get(display_title(row['title']),'')
+              nearby='; '.join(x['source']+': '+translated[display_title(x['title'])] for x in related_rows if translated.get(display_title(x['title'])) and display_title(x['title'])!=display_title(row['title']))
+              compare=('\nПохожие сообщения (не независимая проверка): '+nearby) if nearby else ''
+              if len(compare)>1200: compare=''; nearby='' 
               def make(kind,text,links):
                   return {'kind':kind,'text':text,'links':links,'generated_at':stamp}
               if quake:
@@ -496,6 +551,11 @@ jobs:
                       if description and description.casefold()!=title.casefold(): text+='\n'+description
                       text+='\nАвтоматическое сопоставление по теме; не подтверждает все утверждения новости. '+official['credit']+compare
                       return make('facts',text,[official['url']]+([GOV_LICENSE] if official['label']=='GOV.UK' else []))
+              if headline and nearby:
+                  links=[row['url']]+[x['url'] for x in related_rows if translated.get(display_title(x['title']))]
+                  text='По заголовку '+row['source']+': '+headline+compare+'\nАвтоматически найденные похожие публикации. Независимость источников и все обстоятельства события не установлены.'
+                  if len(text)<=1800 and len(set(links))>=2:
+                      return make('related',text,list(dict.fromkeys(links))[:8])
               if headline:
                   text='По заголовку '+row['source']+': '+headline
                   # Existing R62.3 headline schema has a hard 400-character limit.
@@ -504,58 +564,83 @@ jobs:
                       return make('headline',text,[])
               return None
 
-          def enrich(doc,official_data,translator,slot=None):
+          def snapshot_bytes(doc):
+              raw=json.dumps(doc,ensure_ascii=False,separators=(',',':')).encode()
+              if len(raw)>1048576:
+                  for row in reversed(doc['items']):
+                      if row.pop('image',None): raw=json.dumps(doc,ensure_ascii=False,separators=(',',':')).encode()
+                      if len(raw)<=1048576: break
+              if len(raw)>1048576: raise ValueError('snapshot too large')
+              return raw
+
+          class NoRedirect(req.HTTPRedirectHandler):
+              def redirect_request(self,*args,**kwargs): return None
+
+          def send_progress(doc):
+              key=os.environ.get('CHRONA_NEWS_PUSH_KEY','')
+              if not re.fullmatch(r'[a-f0-9]{64}',key): raise ValueError('Missing or invalid CHRONA_NEWS_PUSH_KEY')
+              doc['collected_at']=now().isoformat(); raw=snapshot_bytes(doc)
+              signature='sha256='+hmac.new(key.encode(),raw,hashlib.sha256).hexdigest()
+              request=req.Request('https://appchrona.site/api/v1/news/ingest',data=raw,headers={'Content-Type':'application/json','X-Chrona-Signature':signature,'User-Agent':'ChronaNewsCollector/2.5'},method='POST')
+              try:
+                  with req.build_opener(NoRedirect()).open(request,timeout=25) as response:
+                      result=json.loads(response.read(4096)); print('PROGRESS_PUSH',response.status,result.get('status'),'count:',result.get('count'),flush=True)
+                      if response.status!=200 or result.get('status') not in ('ok','duplicate'): raise ValueError('snapshot rejected')
+              except urllib.error.HTTPError as e:
+                  print('PROGRESS_PUSH_ERROR',e.code,flush=True); raise
+
+          def enrich(doc,official_data,translator,slot=None,publish=None):
               rows=[r for r in doc['items'] if r.get('source') in SOURCES]
-              official=[r for k in ('GOV.UK','Federal Reserve','Council EU') for r in official_data.get(k,[])]
+              official=[r for k,records in official_data.items() if k!='USGS' for r in records]
               quakes=official_data.get('USGS',[])
               matched={}; peers={}
               for row in rows:
                   key=(row['source'],row['url']); q=match_quake(row,quakes); o=match_official(row,official) if not q else None
                   matched[key]=(o,q) if o or q else None
                   peers[key]=related(row,rows)
-              stamp=now(); selected=chosen_rows(rows,matched,int(stamp.timestamp())//900 if slot is None else slot)
-              texts=[]
-              for row in selected:
-                  texts.append(row['title']); pair=matched[(row['source'],row['url'])]
-                  if pair:
-                      o,q=pair
-                      if o: texts.extend([o['title'],o['summary']])
-                      if q: texts.append(q['place'])
-              translated={}
-              if translator:
-                  try: translated=translator.many(texts)
-                  except Exception as e: print('TRANSLATION_FAILED',type(e).__name__,flush=True)
-              counts=Counter()
-              stamp=now().isoformat()
-              for row in selected:
-                  key=(row['source'],row['url']); o,q=matched[key] or (None,None)
-                  review=render(row,o,q,peers[key],translated,stamp)
-                  if review:
-                      row['review']=review; counts[review['kind']]+=1
-                      if peers[key]: counts['related']+=1
-              doc['reviews_enabled']=True; doc['collected_at']=stamp
+              stamp=now(); selected=chosen_rows(rows,matched,int(stamp.timestamp())//900 if slot is None else slot,limit=len(rows))
+              counts=Counter(); doc['reviews_enabled']=True
+              print('REVIEWS_TARGET='+str(len(selected)),flush=True)
               print('FACT_MATCH_CANDIDATES='+str(sum(bool(x) for x in matched.values())),flush=True)
-              print('REVIEWS_FACTS='+str(counts['facts']),flush=True)
-              print('REVIEWS_HEADLINE='+str(counts['headline']),flush=True)
-              print('REVIEWS_RELATED='+str(counts['related']),flush=True)
+              for i in range(0,len(selected),30):
+                  batch=selected[i:i+30]; texts=[]
+                  for row in batch:
+                      k=(row['source'],row['url']); texts.append(display_title(row['title']))
+                      texts.extend(display_title(x['title']) for x in peers[k]); pair=matched[k]
+                      if pair:
+                          o,q=pair
+                          if o: texts.extend([o['title'],o['summary']])
+                          if q: texts.append(q['place'])
+                  translated={}
+                  if translator:
+                      try: translated=translator.many(texts)
+                      except Exception as e: print('TRANSLATION_FAILED',type(e).__name__,flush=True)
+                  changed=0
+                  for row in batch:
+                      key=(row['source'],row['url']); o,q=matched[key] or (None,None)
+                      review=render(row,o,q,peers[key],translated,now().isoformat())
+                      if review:
+                          row['review']=review; counts[review['kind']]+=1; changed+=1
+                          if peers[key]: counts['with_peers']+=1
+                      else: counts['unavailable']+=1
+                  print('REVIEWS_PROCESSED='+str(min(i+len(batch),len(selected)))+'/'+str(len(selected)),flush=True)
+                  if changed and publish: publish(doc)
+              doc['collected_at']=now().isoformat()
+              for k in ('facts','headline','related','unavailable','with_peers'): print('REVIEWS_'+k.upper()+'='+str(counts[k]),flush=True)
               return counts
 
           def main():
               path=Path('news.json'); doc=json.loads(path.read_text(encoding='utf-8'))
               official=collect_official(); translator=None
+              # UK-related searches supplement fixed feed list, without retrieving publishers' articles.
+              official['GOV.UK search']=targeted_official(doc['items'],[r for k,v in official.items() if k!='USGS' for r in v])
               if os.environ.get('CHRONA_TRANSLATION_READY')=='true':
                   try: translator=Translator()
                   except Exception as e: print('TRANSLATION_UNAVAILABLE',type(e).__name__,flush=True)
-              counts=enrich(doc,official,translator)
-              if not counts['facts'] and not counts['headline']:
-                  print('NO_NEW_REVIEWS');return
-              raw=json.dumps(doc,ensure_ascii=False,separators=(',',':')).encode()
-              # Keep the existing 1 MiB ingest limit, even if authorized thumbnails are enabled later.
-              for row in reversed(doc['items']):
-                  if len(raw)<=1048576: break
-                  if row.pop('image',None): raw=json.dumps(doc,ensure_ascii=False,separators=(',',':')).encode()
-              if len(raw)>1048576: raise ValueError('snapshot too large')
-              Path('news-enriched.json').write_bytes(raw)
+              counts=enrich(doc,official,translator,publish=send_progress)
+              if not sum(counts[k] for k in ('facts','headline','related')):
+                  raise SystemExit('NO_NEW_REVIEWS: translation or matching unavailable; base news already sent')
+              Path('news-enriched.json').write_bytes(snapshot_bytes(doc))
 
           if __name__=='__main__': main()
           PY
@@ -574,7 +659,7 @@ jobs:
           signature='sha256='+hmac.new(key.encode(),body,hashlib.sha256).hexdigest()
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self,*args,**kwargs): return None
-          request=urllib.request.Request('https://appchrona.site/api/v1/news/ingest',data=body,headers={'Content-Type':'application/json','X-Chrona-Signature':signature,'User-Agent':'ChronaNewsCollector/2.4'},method='POST')
+          request=urllib.request.Request('https://appchrona.site/api/v1/news/ingest',data=body,headers={'Content-Type':'application/json','X-Chrona-Signature':signature,'User-Agent':'ChronaNewsCollector/2.5'},method='POST')
           try:
               with urllib.request.build_opener(NoRedirect()).open(request,timeout=25) as response:
                   result=json.loads(response.read(4096)); print('HTTP:',response.status,'status:',result.get('status'),'count:',result.get('count'))
